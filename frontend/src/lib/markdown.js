@@ -1,0 +1,72 @@
+import { fmtDate, lines } from './ids.js'
+import { KIND } from './model.js'
+import { DIALECTS, genMermaid, genSQL, relations } from './schema.js'
+import { seqMermaid } from './sequence.js'
+import { errorById } from './errors.js'
+
+export const outText = (content, o) => {
+  const x = errorById(content, o.err)
+  return [o.status, x ? x.code : '', o.when].filter(Boolean).join(' ')
+}
+
+export const relationText = ({ t, c, r, rc, one, required }) =>
+  `${t.name}.${c.name} → ${r.name}.${rc.name} · ${one ? '1:1' : 'N:1'} · ${required ? 'obrigatório' : 'opcional'}${c.del !== 'NO ACTION' ? ' · ON DELETE ' + c.del : ''}`
+
+const stripNumber = (l) => l.replace(/^\d+[.)]\s*/, '')
+const byCode = (a, b) => a.code.localeCompare(b.code)
+
+/** A RFC inteira em Markdown, com os diagramas em Mermaid (renderiza no GitHub). */
+export function toMarkdown(name, content) {
+  const r = content.rfc
+  const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/\n+/g, '<br>')
+  const L = []
+  L.push(`# RFC — ${name}`, '', `**Time:** ${r.team || '—'} · **Data:** ${fmtDate(r.date) || '—'} · **Versão:** ${r.version || '—'} · **Status:** ${r.status}`, '')
+  L.push('## Contextualização', '', '### Entendendo o problema', '', r.problem.trim() || '—', '')
+  if (r.guarantees.length) {
+    L.push('O serviço precisa sustentar estas garantias:', '')
+    r.guarantees.forEach((g) => L.push(`- **${g.title || 'Garantia'}:** ${g.desc}${g.fail ? ` _Se falhar, ${g.fail}_` : ''}`))
+    L.push('')
+  }
+  if (lines(r.outScope).length) { L.push('**Fora do escopo desta entrega:**', ''); lines(r.outScope).forEach((l) => L.push('- ' + l)); L.push('') }
+  L.push('### Explicando a solução de forma macro', '', r.solution.trim() || '—', '')
+  if (r.alternatives.length) { L.push('**Alternativas descartadas:**', ''); r.alternatives.forEach((a) => L.push(`- **${a.alt}:** ${a.why}`)); L.push('') }
+
+  L.push('## Implementação', '', '### Rotas', '')
+  if (content.endpoints.length) {
+    L.push('| Método | Caminho | O que faz | Entrada | Saídas (status e quando) |', '|---|---|---|---|---|')
+    content.endpoints.forEach((e) =>
+      L.push(`| ${e.method} | \`${cell(e.path)}\` | ${cell(e.does)}${e.auth === 'open' ? ' (aberta, sem token)' : ''} | ${cell(e.input) || '—'} | ${cell(e.outs.map((o) => outText(content, o)).join('; ')) || '—'} |`),
+    )
+    L.push('')
+  }
+  if (content.authNote.trim()) L.push(content.authNote.trim(), '')
+
+  L.push('### Banco de dados', '')
+  if (content.schema.tables.length) {
+    L.push('```mermaid', genMermaid(content.schema).trimEnd(), '```', '')
+    const rels = relations(content.schema)
+    if (rels.length) { L.push('**Relacionamentos:**', ''); rels.forEach((x) => L.push('- ' + relationText(x))); L.push('') }
+    L.push(`<details><summary>SQL (${DIALECTS[content.schema.dialect]})</summary>`, '', '```sql', genSQL(content.schema, name), '```', '', '</details>', '')
+  }
+
+  L.push('### Fluxos', '')
+  content.flows.forEach((f) => {
+    L.push(`#### ${f.name || 'Fluxo'} (${KIND[f.kind]})`, '', '```mermaid', seqMermaid(f).trimEnd(), '```', '')
+    const ex = lines(f.expl)
+    ex.forEach((l, i) => L.push(`${i + 1}. ${stripNumber(l)}`))
+    if (ex.length) L.push('')
+  })
+
+  L.push('### Catálogo de erros', '')
+  if (content.errors.length) {
+    L.push('| Código | HTTP | Mensagem | Quando |', '|---|---|---|---|')
+    ;[...content.errors].sort(byCode).forEach((x) => L.push(`| \`${cell(x.code)}\` | ${cell(x.http)} | ${cell(x.title)} | ${cell(x.when)} |`))
+    L.push('')
+  }
+  if (content.errFormat.trim()) L.push('Formato da resposta de erro:', '', '```json', content.errFormat.trim(), '```', '')
+
+  L.push('## Principal desafio', '', `**Qual é:** ${r.challenge.what || '—'}`, '', `**Por que é difícil:** ${r.challenge.why || '—'}`, '', `**Como o desenho resolve:** ${r.challenge.how || '—'}`, '')
+  return L.join('\n')
+}
+
+export { stripNumber, byCode }

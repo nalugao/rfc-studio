@@ -1,0 +1,19 @@
+# Blueprint do Render: New → Blueprint → escolha este repositório.
+# O banco fica fora do Render (ex.: Neon, gratuito e sem expirar) — veja docs/deploy.md.
+services:
+  - type: web
+    name: rfc-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # jdbc:postgresql://HOST/BANCO?sslmode=require
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_REGISTRATION_ENABLED
+        value: "true"

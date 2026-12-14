@@ -1,0 +1,20 @@
+# Backend
+backend/target/
+backend/src/main/resources/static/
+*.class
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Editores e sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log

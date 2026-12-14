@@ -1,0 +1,8 @@
+[
+  {
+    "key": "reserva-de-salas",
+    "name": "Exemplo: reserva de salas",
+    "description": "RFC completa de uma API de reservas: contexto, 3 tabelas, 7 rotas, 9 erros e 3 fluxos, incluindo dois pedidos disputando o mesmo horário.",
+    "file": "reserva-de-salas.json"
+  }
+]

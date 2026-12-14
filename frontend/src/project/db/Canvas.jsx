@@ -1,0 +1,313 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, relations, rowY, tableHeight } from '../../lib/schema.js'
+import { byId } from '../listOps.js'
+
+const ZSTEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+const clampZ = (z) => Math.min(2, Math.max(0.25, z))
+
+/** Canvas do banco: tabelas arrastáveis, linhas de relacionamento, zoom e edição direta no card. */
+export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOpenRelation, zoom, setZoom }) {
+  const wrapRef = useRef(null)
+  const boardRef = useRef(null)
+  const drag = useRef(null)
+  const pendingScroll = useRef(null)
+  const [wrapSize, setWrapSize] = useState({ w: 800, h: 600 })
+  const [link, setLink] = useState(null)
+  const [inline, setInline] = useState(null) // { tid, cid, field }
+
+  useEffect(() => {
+    const el = wrapRef.current
+    const ro = new ResizeObserver(() => setWrapSize({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  /* ---------- zoom ---------- */
+  const zoomTo = (nz, ax, ay) => {
+    const el = wrapRef.current
+    nz = clampZ(nz)
+    if (ax == null) { ax = el.clientWidth / 2; ay = el.clientHeight / 2 }
+    const px = (el.scrollLeft + ax) / zoom
+    const py = (el.scrollTop + ay) / zoom
+    pendingScroll.current = { x: px * nz - ax, y: py * nz - ay }
+    setZoom(Math.round(nz * 100) / 100)
+  }
+  useLayoutEffect(() => {
+    if (pendingScroll.current && wrapRef.current) {
+      wrapRef.current.scrollLeft = pendingScroll.current.x
+      wrapRef.current.scrollTop = pendingScroll.current.y
+      pendingScroll.current = null
+    }
+  }, [zoom])
+  useEffect(() => {
+    const el = wrapRef.current
+    const onWheel = (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      zoomTo(zoom * Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  })
+  const step = (dir) => {
+    const next = dir > 0 ? ZSTEPS.find((z) => z > zoom + 0.001) : [...ZSTEPS].reverse().find((z) => z < zoom - 0.001)
+    zoomTo(next ?? (dir > 0 ? 2 : 0.25))
+  }
+  const fit = () => {
+    if (!schema.tables.length) return zoomTo(1)
+    const x0 = Math.min(...schema.tables.map((t) => t.x))
+    const y0 = Math.min(...schema.tables.map((t) => t.y))
+    const x1 = Math.max(...schema.tables.map((t) => t.x + TABLE_W))
+    const y1 = Math.max(...schema.tables.map((t) => t.y + tableHeight(t)))
+    const el = wrapRef.current
+    const nz = clampZ(Math.min(1.5, (el.clientWidth - 40) / (x1 - x0 + 40), (el.clientHeight - 40) / (y1 - y0 + 60)))
+    pendingScroll.current = { x: Math.max(0, (x0 - 20) * nz), y: Math.max(0, (y0 - 20) * nz) }
+    setZoom(Math.round(nz * 100) / 100)
+  }
+
+  /* ---------- tamanho do quadro ---------- */
+  const maxX = Math.max(0, ...schema.tables.map((t) => t.x + TABLE_W))
+  const maxY = Math.max(0, ...schema.tables.map((t) => t.y + tableHeight(t)))
+  const bw = Math.max(maxX + 400, wrapSize.w / zoom)
+  const bh = Math.max(maxY + 300, wrapSize.h / zoom)
+
+  /* ---------- arrastar tabela ---------- */
+  const startDrag = (e, t) => {
+    if (e.button !== 0) return
+    onSelect(t.id)
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    drag.current = { id: t.id, sx: e.clientX, sy: e.clientY, ox: t.x, oy: t.y, key: 'drag:' + t.id + ':' + Date.now() }
+  }
+  const moveDrag = (e) => {
+    const d = drag.current
+    if (!d) return
+    const x = Math.max(0, Math.round(d.ox + (e.clientX - d.sx) / zoom))
+    const y = Math.max(0, Math.round(d.oy + (e.clientY - d.sy) / zoom))
+    edit((c) => { const t = findTable(c.schema, d.id); t.x = x; t.y = y }, d.key)
+  }
+  const endDrag = () => (drag.current = null)
+
+  /* ---------- arrastar para relacionar ---------- */
+  const boardPoint = (e) => {
+    const r = boardRef.current.getBoundingClientRect()
+    return { mx: (e.clientX - r.left) / zoom, my: (e.clientY - r.top) / zoom }
+  }
+  const targetAt = (e, from) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)
+    const card = el?.closest?.('[data-t]')
+    if (!card) return null
+    const t = findTable(schema, card.dataset.t)
+    const row = el.closest('[data-c]')
+    const c = row ? findCol(t, row.dataset.c) : null
+    if (!t || (t.id === from.tid && (!c || c.id === from.cid))) return null
+    return { tid: t.id, cid: c?.id || null }
+  }
+  const startLink = (e, t, c) => {
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    setLink({ tid: t.id, cid: c.id, ...boardPoint(e), over: null })
+  }
+  const moveLink = (e) => {
+    if (!link) return
+    const el = wrapRef.current
+    const r = el.getBoundingClientRect()
+    const EDGE = 24
+    if (e.clientX > r.right - EDGE) el.scrollLeft += 10
+    else if (e.clientX < r.left + EDGE) el.scrollLeft -= 10
+    if (e.clientY > r.bottom - EDGE) el.scrollTop += 10
+    else if (e.clientY < r.top + EDGE) el.scrollTop -= 10
+    setLink((l) => ({ ...l, ...boardPoint(e), over: targetAt(e, l) }))
+  }
+  const endLink = (e) => {
+    if (!link) return
+    const over = targetAt(e, link)
+    setLink(null)
+    if (!over) return
+    const aT = findTable(schema, link.tid)
+    const bT = findTable(schema, over.tid)
+    onOpenRelation(guessRelation(aT, findCol(aT, link.cid), bT, over.cid ? findCol(bT, over.cid) : null))
+  }
+
+  /* ---------- edição direta no card ---------- */
+  const commitInline = (value, then) => {
+    const cur = inline
+    if (!cur) return
+    const v = value.trim()
+    const t = findTable(schema, cur.tid)
+    const col = findCol(t, cur.cid)
+    if (col && v && v !== col[cur.field]) edit((c) => (byId(findTable(c.schema, cur.tid).cols, cur.cid)[cur.field] = v))
+    if (then === 'type') setInline({ ...cur, field: 'type' })
+    else if (then === 'next' && t) {
+      const i = t.cols.findIndex((x) => x.id === cur.cid)
+      setInline(t.cols[i + 1] ? { tid: t.id, cid: t.cols[i + 1].id, field: 'name' } : null)
+    } else setInline(null)
+  }
+  const addColumn = (t) => {
+    let n = t.cols.length
+    let name
+    do name = 'coluna_' + n++
+    while (t.cols.some((c) => c.name === name))
+    const col = newColumn(name, 'VARCHAR(255)')
+    edit((c) => findTable(c.schema, t.id).cols.push(col))
+    onSelect(t.id)
+    setInline({ tid: t.id, cid: col.id, field: 'name' })
+  }
+
+  /* ---------- linhas ---------- */
+  const lines = []
+  const labels = []
+  for (const { t, c, r, one, required } of relations(schema)) {
+    const ay = rowY(t, c.id)
+    const by = rowY(r, c.ref.c)
+    const a = { l: t.x, r: t.x + TABLE_W }
+    const b = { l: r.x, r: r.x + TABLE_W }
+    let x1, x2, d1, d2
+    if (t.id !== r.id && a.r + 30 < b.l) [x1, x2, d1, d2] = [a.r, b.l, 1, -1]
+    else if (t.id !== r.id && b.r + 30 < a.l) [x1, x2, d1, d2] = [a.l, b.r, -1, 1]
+    else [x1, x2, d1, d2] = [a.r, b.r, 1, 1]
+    const k = Math.max(46, Math.abs(x2 - x1) / 2)
+    const hot = sel && (t.id === sel || r.id === sel) ? ' hot' : ''
+    let d = `M${x1} ${ay}C${x1 + d1 * k} ${ay} ${x2 + d2 * k} ${by} ${x2} ${by}`
+    d += one ? `M${x1 + d1 * 10} ${ay - 7}V${ay + 7}` : `M${x1 + d1 * 14} ${ay}L${x1} ${ay - 7}M${x1 + d1 * 14} ${ay}L${x1} ${ay + 7}`
+    const circles = [<circle key="c1" className={'lc' + hot} cx={x1 + d1 * 21} cy={ay} r="4" />]
+    if (required) d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}M${x2 + d2 * 13} ${by - 7}V${by + 7}`
+    else {
+      d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}`
+      circles.push(<circle key="c2" className={'lc' + hot} cx={x2 + d2 * 17} cy={by} r="4" />)
+    }
+    const mx = (4 * x1 + 4 * x2 + 3 * k * (d1 + d2)) / 8
+    const my = (ay + by) / 2
+    lines.push(<g key={c.id}><path className={'ln' + hot} d={d} />{circles}</g>)
+    labels.push(
+      <g key={'l' + c.id} className={'lb' + hot} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onOpenRelation({ mode: 'edit', tid: t.id, cid: c.id, type: one ? '11' : '1N', req: required, del: c.del }) }}>
+        <title>Editar relacionamento</title>
+        <rect x={mx - 19} y={my - 11} width="38" height="22" rx="6" />
+        <text x={mx} y={my}>{one ? '1:1' : '1:N'}</text>
+      </g>,
+    )
+  }
+  let tmp = null
+  if (link) {
+    const t = findTable(schema, link.tid)
+    const ax = t.x + TABLE_W
+    const ay = rowY(t, link.cid)
+    const k = Math.max(40, Math.abs(link.mx - ax) / 2)
+    tmp = <g><path className="ln tmp" d={`M${ax} ${ay}C${ax + k} ${ay} ${link.mx - k} ${link.my} ${link.mx} ${link.my}`} /><circle cx={link.mx} cy={link.my} r="5" className="tmp-dot" /></g>
+  }
+
+  return (
+    <div className="cv">
+      <div className="tool">
+        <button className="btn pri sm" onClick={() => onNewTable(wrapRef.current)}>+ Tabela</button>
+        <button className="btn sm" onClick={() => onOpenRelation(null)}>+ Relação</button>
+        <button className="btn sm" onClick={() => { onLayout(wrapSize.w / zoom); wrapRef.current.scrollTo(0, 0) }}>Organizar</button>
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button onClick={() => step(-1)} aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
+          <button onClick={() => zoomTo(1)} className="zpct" title="Voltar para 100%">{Math.round(zoom * 100)}%</button>
+          <button onClick={() => step(1)} aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
+          <button onClick={fit} title="Mostrar todas as tabelas">Ajustar</button>
+        </div>
+      </div>
+      <div className="wrap" ref={wrapRef}>
+        <div className="sizer" style={{ width: bw * zoom, height: bh * zoom }}>
+          <div
+            ref={boardRef}
+            className={'board' + (link ? ' linking' : '')}
+            style={{ width: bw, height: bh, transform: `scale(${zoom})` }}
+            onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); setInline(null) } }}
+          >
+            <svg className="links" width={bw} height={bh} aria-hidden="true">{lines}{labels}{tmp}</svg>
+            {schema.tables.map((t) => (
+              <div
+                key={t.id}
+                data-t={t.id}
+                className={'tbl' + (t.id === sel ? ' on' : '') + (link?.tid === t.id ? ' src' : '') + (link?.over?.tid === t.id ? ' drop' : '')}
+                style={{ left: t.x, top: t.y, width: TABLE_W }}
+              >
+                <div className="th" style={{ height: HEAD_H }} onPointerDown={(e) => startDrag(e, t)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+                  <span>{t.name || 'sem_nome'}</span>
+                  <small>{t.jn ? 'N:N' : `${t.cols.length} col`}</small>
+                </div>
+                {t.cols.map((c) => {
+                  const editing = inline && inline.tid === t.id && inline.cid === c.id ? inline.field : null
+                  return (
+                    <div
+                      key={c.id}
+                      data-c={c.id}
+                      className={'tr' + (link?.over?.cid === c.id ? ' drop' : '')}
+                      style={{ height: ROW_H }}
+                      title={c.note || undefined}
+                      onPointerDown={() => onSelect(t.id)}
+                    >
+                      <b className="k">
+                        {c.pk && <i className="pk">PK</i>}
+                        {c.ref && <i className="fk">FK</i>}
+                        {!c.pk && c.uq && <i className="fk">UK</i>}
+                      </b>
+                      {editing === 'name' ? (
+                        <InlineInput value={c.name} label="Nome da coluna" onCommit={commitInline} onCancel={() => setInline(null)} enterThen="type" />
+                      ) : (
+                        <span className={'cn' + (c.nn || c.pk ? '' : ' nul')} title="Clique para renomear" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'name' }) }}>{c.name || '—'}</span>
+                      )}
+                      {editing === 'type' ? (
+                        <InlineInput value={c.type} label="Tipo da coluna" list="sql-types" type onCommit={commitInline} onCancel={() => setInline(null)} />
+                      ) : (
+                        <span className="ty" title="Clique para mudar o tipo" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'type' }) }}>{c.type}</span>
+                      )}
+                      <span className="hd" title="Arraste até outra tabela para relacionar" onPointerDown={(e) => startLink(e, t, c)} onPointerMove={moveLink} onPointerUp={endLink} onPointerCancel={() => setLink(null)} />
+                    </div>
+                  )
+                })}
+                <button className="addc" title="Adicionar coluna" aria-label={`Adicionar coluna em ${t.name}`} onPointerDown={(e) => e.preventDefault()} onClick={() => addColumn(t)}>+</button>
+              </div>
+            ))}
+            {!schema.tables.length && (
+              <div className="empty-board">
+                <h3>Nenhuma tabela ainda</h3>
+                <p>Crie a primeira tabela ou cole um CREATE TABLE na aba Importar ao lado.</p>
+                <button className="btn pri" onClick={() => onNewTable(wrapRef.current)}>+ Tabela</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="legend">
+        <span><i className="k"><i className="pk">PK</i><i className="fk">FK</i></i></span>
+        <span>nome? = aceita NULL</span>
+        <span><b className="pink">●</b> arraste para relacionar</span>
+        <span>clique no nome ou tipo para editar</span>
+        <span>Ctrl + roda = zoom</span>
+      </div>
+    </div>
+  )
+}
+
+function InlineInput({ value, label, list, type, onCommit, onCancel, enterThen }) {
+  const done = useRef(false)
+  const finish = (v, then) => {
+    if (done.current) return
+    done.current = true
+    onCommit(v, then)
+  }
+  return (
+    <input
+      className={'inl' + (type ? ' inl-t' : '')}
+      defaultValue={value}
+      autoFocus
+      list={list}
+      spellCheck={false}
+      aria-label={label}
+      onFocus={(e) => e.target.select()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') { e.preventDefault(); finish(e.currentTarget.value, enterThen || null) }
+        else if (e.key === 'Tab') { e.preventDefault(); finish(e.currentTarget.value, enterThen || 'next') }
+        else if (e.key === 'Escape') { e.preventDefault(); done.current = true; onCancel() }
+      }}
+      onBlur={(e) => finish(e.currentTarget.value, null)}
+    />
+  )
+}

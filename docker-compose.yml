@@ -1,0 +1,41 @@
+# Sobe o RFC Studio completo na sua máquina:  docker compose up --build
+# Depois abra http://localhost:8080 e crie sua conta.
+#
+# Só o banco (para desenvolver com mvn/npm):  docker compose up db
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: rfcstudio
+      POSTGRES_USER: rfcstudio
+      POSTGRES_PASSWORD: rfcstudio
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Cria também o banco rfcstudio_test, usado pelos testes do backend.
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rfcstudio -d rfcstudio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/rfcstudio
+      DATABASE_USERNAME: rfcstudio
+      DATABASE_PASSWORD: rfcstudio
+      # Troque por um segredo seu antes de expor na internet: openssl rand -base64 48
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-troque-este-segredo-local-de-desenvolvimento-123}
+      APP_REGISTRATION_ENABLED: ${APP_REGISTRATION_ENABLED:-true}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

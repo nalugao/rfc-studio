@@ -1,0 +1,916 @@
+{
+ "rfc": {
+  "team": "Exemplo do RFC Studio",
+  "date": "2026-12-14",
+  "version": "1.0",
+  "status": "Rascunho",
+  "problem": "Uma empresa tem salas de reunião e as pessoas reservam horários pelo celular e pelo navegador.\nHoje as reservas ficam numa planilha compartilhada e duas pessoas reservam a mesma sala no mesmo horário com frequência.\nQuem chama o serviço são os apps da empresa, com um token de usuário.",
+  "guarantees": [
+   {
+    "id": "g106",
+    "title": "Sem reserva sobreposta",
+    "desc": "Duas reservas ativas da mesma sala nunca se sobrepõem, mesmo com dois pedidos chegando ao mesmo tempo.",
+    "fail": "duas reuniões chegam à mesma sala e uma delas fica sem lugar."
+   },
+   {
+    "id": "g107",
+    "title": "Cancelamento libera o horário",
+    "desc": "Uma reserva cancelada deixa de contar na hora; o horário pode ser reservado de novo.",
+    "fail": "salas ficam vazias mas aparecem ocupadas."
+   },
+   {
+    "id": "g108",
+    "title": "Histórico preservado",
+    "desc": "Cancelar não apaga a reserva: ela fica marcada com cancelled_at.",
+    "fail": ""
+   }
+  ],
+  "outScope": "Reservas recorrentes (toda segunda às 10h)\nConvites e integração com calendário\nAprovação de reserva por gestor",
+  "solution": "Três entidades: room, person e booking. Uma reserva tem início, fim e cancelled_at (nulo enquanto ativa).\nPara impedir sobreposição, a criação trava a linha da sala com SELECT … FOR UPDATE, procura uma reserva ativa que cruze o intervalo e só então grava, tudo na mesma transação.\nCancelar é um UPDATE de cancelled_at; a busca de sobreposição ignora reservas canceladas.",
+  "alternatives": [
+   {
+    "id": "a109",
+    "alt": "Só conferir sobreposição na aplicação, sem trava",
+    "why": "Dois pedidos simultâneos conferem ao mesmo tempo, não acham nada e gravam os dois."
+   },
+   {
+    "id": "a110",
+    "alt": "Exclusion constraint do PostgreSQL (tstzrange com &&)",
+    "why": "Resolve no banco e é mais forte, mas amarra o projeto ao PostgreSQL e exige a extensão btree_gist; fica como evolução."
+   },
+   {
+    "id": "a111",
+    "alt": "Apagar a reserva ao cancelar",
+    "why": "Perde o histórico de uso das salas."
+   }
+  ],
+  "challenge": {
+   "what": "Garantir que duas reservas ativas da mesma sala nunca se sobreponham quando dois pedidos chegam ao mesmo tempo.",
+   "why": "Conferir e depois gravar deixa um intervalo em que outro pedido confere a mesma agenda vazia; os dois passam na conferência e gravam.",
+   "how": "A linha da sala é travada antes da conferência, e conferência e gravação ficam na mesma transação. Quem chega depois espera a trava, enxerga a reserva nova e recebe 409 RSV000302. A trava é por sala, então reservas de salas diferentes não esperam umas pelas outras."
+  }
+ },
+ "schema": {
+  "dialect": "pg",
+  "fkIdx": true,
+  "zoom": 1,
+  "tables": [
+   {
+    "id": "t001",
+    "name": "room",
+    "jn": false,
+    "x": 40,
+    "y": 40,
+    "cols": [
+     {
+      "id": "c002",
+      "name": "id",
+      "type": "BIGSERIAL",
+      "pk": true,
+      "nn": true,
+      "uq": false,
+      "ai": true,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c003",
+      "name": "room_key",
+      "type": "UUID",
+      "pk": false,
+      "nn": true,
+      "uq": true,
+      "ai": false,
+      "note": "sai na resposta",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c004",
+      "name": "name",
+      "type": "VARCHAR(100)",
+      "pk": false,
+      "nn": true,
+      "uq": true,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c005",
+      "name": "capacity",
+      "type": "INTEGER",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "CHECK capacity > 0",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c006",
+      "name": "floor",
+      "type": "VARCHAR(20)",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c007",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "now()",
+      "del": "NO ACTION"
+     }
+    ]
+   },
+   {
+    "id": "t008",
+    "name": "person",
+    "jn": false,
+    "x": 40,
+    "y": 330,
+    "cols": [
+     {
+      "id": "c009",
+      "name": "id",
+      "type": "BIGSERIAL",
+      "pk": true,
+      "nn": true,
+      "uq": false,
+      "ai": true,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c010",
+      "name": "person_key",
+      "type": "UUID",
+      "pk": false,
+      "nn": true,
+      "uq": true,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c011",
+      "name": "name",
+      "type": "VARCHAR(150)",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c012",
+      "name": "email",
+      "type": "VARCHAR(255)",
+      "pk": false,
+      "nn": true,
+      "uq": true,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c013",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "now()",
+      "del": "NO ACTION"
+     }
+    ]
+   },
+   {
+    "id": "t014",
+    "name": "booking",
+    "jn": false,
+    "x": 380,
+    "y": 60,
+    "cols": [
+     {
+      "id": "c015",
+      "name": "id",
+      "type": "BIGSERIAL",
+      "pk": true,
+      "nn": true,
+      "uq": false,
+      "ai": true,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c016",
+      "name": "booking_key",
+      "type": "UUID",
+      "pk": false,
+      "nn": true,
+      "uq": true,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c017",
+      "name": "room_id",
+      "type": "BIGINT",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": {
+       "t": "t001",
+       "c": "c002"
+      },
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c018",
+      "name": "person_id",
+      "type": "BIGINT",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": {
+       "t": "t008",
+       "c": "c009"
+      },
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c019",
+      "name": "starts_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c020",
+      "name": "ends_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "CHECK ends_at > starts_at",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c021",
+      "name": "title",
+      "type": "VARCHAR(150)",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c022",
+      "name": "cancelled_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": false,
+      "uq": false,
+      "ai": false,
+      "note": "null = ativa",
+      "ref": null,
+      "def": "",
+      "del": "NO ACTION"
+     },
+     {
+      "id": "c023",
+      "name": "created_at",
+      "type": "TIMESTAMPTZ",
+      "pk": false,
+      "nn": true,
+      "uq": false,
+      "ai": false,
+      "note": "",
+      "ref": null,
+      "def": "now()",
+      "del": "NO ACTION"
+     }
+    ]
+   }
+  ]
+ },
+ "authNote": "Todas as rotas, menos /health, exigem o cabeçalho Authorization: Bearer <token>; sem ele, 401 RSV000002.\nDatas sempre em ISO 8601 com fuso (2026-12-14T14:00:00-03:00).",
+ "endpoints": [
+  {
+   "id": "e034",
+   "method": "GET",
+   "path": "/health",
+   "does": "Diz se o serviço está de pé.",
+   "auth": "open",
+   "input": "—",
+   "outs": [
+    {
+     "id": "o033",
+     "status": "204",
+     "err": "",
+     "when": ""
+    }
+   ]
+  },
+  {
+   "id": "e038",
+   "method": "POST",
+   "path": "/rooms",
+   "does": "Cadastra uma sala.",
+   "auth": "token",
+   "input": "name, capacity (mínimo 1), floor",
+   "outs": [
+    {
+     "id": "o035",
+     "status": "201",
+     "err": "",
+     "when": "com room_key"
+    },
+    {
+     "id": "o036",
+     "status": "400",
+     "err": "x024",
+     "when": ""
+    },
+    {
+     "id": "o037",
+     "status": "409",
+     "err": "x027",
+     "when": "nome repetido"
+    }
+   ]
+  },
+  {
+   "id": "e041",
+   "method": "GET",
+   "path": "/rooms",
+   "does": "Lista salas, com filtro opcional por capacidade mínima.",
+   "auth": "token",
+   "input": "min_capacity (opcional), limit, page",
+   "outs": [
+    {
+     "id": "o039",
+     "status": "200",
+     "err": "",
+     "when": "página de salas"
+    },
+    {
+     "id": "o040",
+     "status": "400",
+     "err": "x024",
+     "when": ""
+    }
+   ]
+  },
+  {
+   "id": "e045",
+   "method": "GET",
+   "path": "/rooms/{room_key}/bookings",
+   "does": "Agenda de uma sala num dia: reservas ativas em ordem de início.",
+   "auth": "token",
+   "input": "date (AAAA-MM-DD)",
+   "outs": [
+    {
+     "id": "o042",
+     "status": "200",
+     "err": "",
+     "when": ""
+    },
+    {
+     "id": "o043",
+     "status": "400",
+     "err": "x024",
+     "when": "data ausente ou inválida"
+    },
+    {
+     "id": "o044",
+     "status": "404",
+     "err": "x026",
+     "when": ""
+    }
+   ]
+  },
+  {
+   "id": "e048",
+   "method": "POST",
+   "path": "/people",
+   "does": "Cadastra uma pessoa que pode reservar.",
+   "auth": "token",
+   "input": "name, email",
+   "outs": [
+    {
+     "id": "o046",
+     "status": "201",
+     "err": "",
+     "when": "com person_key"
+    },
+    {
+     "id": "o047",
+     "status": "400",
+     "err": "x024",
+     "when": ""
+    }
+   ]
+  },
+  {
+   "id": "e055",
+   "method": "POST",
+   "path": "/bookings",
+   "does": "Reserva uma sala num intervalo. Nunca deixa duas reservas ativas da mesma sala se sobreporem.",
+   "auth": "token",
+   "input": "room_key, person_key, starts_at, ends_at (ISO 8601), title",
+   "outs": [
+    {
+     "id": "o049",
+     "status": "201",
+     "err": "",
+     "when": "com booking_key"
+    },
+    {
+     "id": "o050",
+     "status": "400",
+     "err": "x024",
+     "when": "fim antes do início"
+    },
+    {
+     "id": "o051",
+     "status": "404",
+     "err": "x026",
+     "when": ""
+    },
+    {
+     "id": "o052",
+     "status": "404",
+     "err": "x028",
+     "when": ""
+    },
+    {
+     "id": "o053",
+     "status": "409",
+     "err": "x030",
+     "when": "sobrepõe outra reserva ativa"
+    },
+    {
+     "id": "o054",
+     "status": "422",
+     "err": "x031",
+     "when": "fora do expediente ou mais de 4 horas"
+    }
+   ]
+  },
+  {
+   "id": "e059",
+   "method": "DELETE",
+   "path": "/bookings/{booking_key}",
+   "does": "Cancela uma reserva; o horário volta a ficar livre. A linha não é apagada.",
+   "auth": "token",
+   "input": "booking_key no caminho",
+   "outs": [
+    {
+     "id": "o056",
+     "status": "204",
+     "err": "",
+     "when": ""
+    },
+    {
+     "id": "o057",
+     "status": "404",
+     "err": "x029",
+     "when": ""
+    },
+    {
+     "id": "o058",
+     "status": "409",
+     "err": "x032",
+     "when": "já estava cancelada"
+    }
+   ]
+  }
+ ],
+ "errPrefix": "RSV",
+ "errFormat": "{\n  \"code\": \"RSV000302\",\n  \"message\": \"Horário já reservado\"\n}",
+ "errors": [
+  {
+   "id": "x024",
+   "code": "RSV000001",
+   "http": "400",
+   "title": "Corpo ou parâmetro fora do formato",
+   "when": "Campo ausente, data inválida ou fim antes do início"
+  },
+  {
+   "id": "x025",
+   "code": "RSV000002",
+   "http": "401",
+   "title": "Token ausente ou inválido",
+   "when": "Sem o cabeçalho Authorization ou token expirado"
+  },
+  {
+   "id": "x026",
+   "code": "RSV000101",
+   "http": "404",
+   "title": "Sala inexistente",
+   "when": "room_key não encontrada"
+  },
+  {
+   "id": "x027",
+   "code": "RSV000102",
+   "http": "409",
+   "title": "Nome de sala já cadastrado",
+   "when": "name repetido"
+  },
+  {
+   "id": "x028",
+   "code": "RSV000201",
+   "http": "404",
+   "title": "Pessoa inexistente",
+   "when": "person_key não encontrada"
+  },
+  {
+   "id": "x029",
+   "code": "RSV000301",
+   "http": "404",
+   "title": "Reserva inexistente",
+   "when": "booking_key não encontrada"
+  },
+  {
+   "id": "x030",
+   "code": "RSV000302",
+   "http": "409",
+   "title": "Horário já reservado",
+   "when": "Outra reserva ativa da mesma sala se sobrepõe ao intervalo"
+  },
+  {
+   "id": "x031",
+   "code": "RSV000303",
+   "http": "422",
+   "title": "Reserva fora do expediente",
+   "when": "Começa antes das 7h, termina depois das 22h ou dura mais de 4 horas"
+  },
+  {
+   "id": "x032",
+   "code": "RSV000304",
+   "http": "409",
+   "title": "Reserva já cancelada",
+   "when": "Cancelar uma reserva que já foi cancelada"
+  }
+ ],
+ "flows": [
+  {
+   "id": "f073",
+   "name": "Reservar uma sala — caminho feliz",
+   "kind": "feliz",
+   "ep": "e055",
+   "parts": [
+    {
+     "id": "q060",
+     "name": "Cliente"
+    },
+    {
+     "id": "q061",
+     "name": "API"
+    },
+    {
+     "id": "q062",
+     "name": "Banco"
+    }
+   ],
+   "steps": [
+    {
+     "id": "s063",
+     "k": "msg",
+     "f": "q060",
+     "t": "q061",
+     "x": "POST /bookings {room_key, person_key, starts_at, ends_at}"
+    },
+    {
+     "id": "s064",
+     "k": "self",
+     "f": "q061",
+     "t": "",
+     "x": "valida corpo e expediente"
+    },
+    {
+     "id": "s065",
+     "k": "msg",
+     "f": "q061",
+     "t": "q062",
+     "x": "SELECT room, person"
+    },
+    {
+     "id": "s066",
+     "k": "ret",
+     "f": "q062",
+     "t": "q061",
+     "x": "sala e pessoa"
+    },
+    {
+     "id": "s067",
+     "k": "msg",
+     "f": "q061",
+     "t": "q062",
+     "x": "SELECT room … FOR UPDATE"
+    },
+    {
+     "id": "s068",
+     "k": "note",
+     "f": "q062",
+     "t": "",
+     "x": "linha da sala travada"
+    },
+    {
+     "id": "s069",
+     "k": "msg",
+     "f": "q061",
+     "t": "q062",
+     "x": "SELECT booking sobreposta e ativa"
+    },
+    {
+     "id": "s070",
+     "k": "ret",
+     "f": "q062",
+     "t": "q061",
+     "x": "nenhuma"
+    },
+    {
+     "id": "s071",
+     "k": "msg",
+     "f": "q061",
+     "t": "q062",
+     "x": "INSERT booking + COMMIT"
+    },
+    {
+     "id": "s072",
+     "k": "ret",
+     "f": "q061",
+     "t": "q060",
+     "x": "201 {booking_key}"
+    }
+   ],
+   "expl": "Valida o corpo: datas em ISO 8601, fim depois do início, dentro do expediente (7h às 22h) e até 4 horas. Fora disso, 400 ou 422 antes de ir ao banco.\nProcura a sala e a pessoa. Sem sala, 404 RSV000101; sem pessoa, 404 RSV000201.\nTrava a linha da sala (SELECT … FOR UPDATE) e procura uma reserva ativa que se sobreponha: starts_at < novo fim e ends_at > novo início.\nNão há: grava a reserva, confirma a transação (a trava é liberada) e responde 201."
+  },
+  {
+   "id": "f092",
+   "name": "Reservar uma sala — dois pedidos para o mesmo horário",
+   "kind": "falha",
+   "ep": "e055",
+   "parts": [
+    {
+     "id": "q074",
+     "name": "Cliente A"
+    },
+    {
+     "id": "q075",
+     "name": "API (A)"
+    },
+    {
+     "id": "q076",
+     "name": "Banco"
+    },
+    {
+     "id": "q077",
+     "name": "API (B)"
+    },
+    {
+     "id": "q078",
+     "name": "Cliente B"
+    }
+   ],
+   "steps": [
+    {
+     "id": "s079",
+     "k": "msg",
+     "f": "q074",
+     "t": "q075",
+     "x": "POST /bookings 14h–15h"
+    },
+    {
+     "id": "s080",
+     "k": "msg",
+     "f": "q078",
+     "t": "q077",
+     "x": "POST /bookings 14h30–15h30"
+    },
+    {
+     "id": "s081",
+     "k": "msg",
+     "f": "q075",
+     "t": "q076",
+     "x": "SELECT room … FOR UPDATE"
+    },
+    {
+     "id": "s082",
+     "k": "ret",
+     "f": "q076",
+     "t": "q075",
+     "x": "trava concedida"
+    },
+    {
+     "id": "s083",
+     "k": "msg",
+     "f": "q077",
+     "t": "q076",
+     "x": "SELECT room … FOR UPDATE"
+    },
+    {
+     "id": "s084",
+     "k": "note",
+     "f": "q077",
+     "t": "",
+     "x": "B espera A terminar"
+    },
+    {
+     "id": "s085",
+     "k": "msg",
+     "f": "q075",
+     "t": "q076",
+     "x": "busca sobreposição: nenhuma"
+    },
+    {
+     "id": "s086",
+     "k": "msg",
+     "f": "q075",
+     "t": "q076",
+     "x": "INSERT + COMMIT"
+    },
+    {
+     "id": "s087",
+     "k": "ret",
+     "f": "q075",
+     "t": "q074",
+     "x": "201"
+    },
+    {
+     "id": "s088",
+     "k": "ret",
+     "f": "q076",
+     "t": "q077",
+     "x": "trava concedida"
+    },
+    {
+     "id": "s089",
+     "k": "msg",
+     "f": "q077",
+     "t": "q076",
+     "x": "busca sobreposição"
+    },
+    {
+     "id": "s090",
+     "k": "ret",
+     "f": "q076",
+     "t": "q077",
+     "x": "a reserva de A"
+    },
+    {
+     "id": "s091",
+     "k": "ret",
+     "f": "q077",
+     "t": "q078",
+     "x": "409 RSV000302"
+    }
+   ],
+   "expl": "A e B pedem a mesma sala em horários que se cruzam.\nA trava a linha da sala primeiro; B fica esperando no banco.\nA não encontra sobreposição, grava e confirma. A trava é liberada.\nB recebe a trava, encontra a reserva de A e responde 409 RSV000302 sem gravar nada."
+  },
+  {
+   "id": "f105",
+   "name": "Cancelar uma reserva",
+   "kind": "feliz",
+   "ep": "e059",
+   "parts": [
+    {
+     "id": "q093",
+     "name": "Cliente"
+    },
+    {
+     "id": "q094",
+     "name": "API"
+    },
+    {
+     "id": "q095",
+     "name": "Banco"
+    }
+   ],
+   "steps": [
+    {
+     "id": "s096",
+     "k": "msg",
+     "f": "q093",
+     "t": "q094",
+     "x": "DELETE /bookings/{booking_key}"
+    },
+    {
+     "id": "s097",
+     "k": "msg",
+     "f": "q094",
+     "t": "q095",
+     "x": "SELECT booking … FOR UPDATE"
+    },
+    {
+     "id": "s098",
+     "k": "ret",
+     "f": "q095",
+     "t": "q094",
+     "x": "reserva ativa"
+    },
+    {
+     "id": "s099",
+     "k": "alt",
+     "f": "",
+     "t": "",
+     "x": "já cancelada"
+    },
+    {
+     "id": "s100",
+     "k": "ret",
+     "f": "q094",
+     "t": "q093",
+     "x": "409 RSV000304"
+    },
+    {
+     "id": "s101",
+     "k": "else",
+     "f": "",
+     "t": "",
+     "x": "ativa"
+    },
+    {
+     "id": "s102",
+     "k": "msg",
+     "f": "q094",
+     "t": "q095",
+     "x": "UPDATE cancelled_at = now() + COMMIT"
+    },
+    {
+     "id": "s103",
+     "k": "ret",
+     "f": "q094",
+     "t": "q093",
+     "x": "204"
+    },
+    {
+     "id": "s104",
+     "k": "end",
+     "f": "",
+     "t": "",
+     "x": ""
+    }
+   ],
+   "expl": "Procura a reserva e trava a linha dela. Sem reserva, 404 RSV000301.\nSe cancelled_at já está preenchido, responde 409 RSV000304 e não grava nada.\nSenão, grava cancelled_at e responde 204. A linha fica no banco para histórico, e o horário volta a ficar livre porque a busca por sobreposição só olha reservas ativas."
+  }
+ ]
+}

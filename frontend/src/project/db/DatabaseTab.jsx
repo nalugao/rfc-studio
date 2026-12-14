@@ -1,0 +1,167 @@
+import { useEffect, useState } from 'react'
+import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, findTable, findCol, newColumn, parseSQL } from '../../lib/schema.js'
+import { nid } from '../../lib/ids.js'
+import { copyText } from '../../components/fields.jsx'
+import { Canvas } from './Canvas.jsx'
+import { TablePanel } from './TablePanel.jsx'
+import { RelationDialog } from './RelationDialog.jsx'
+
+const zoomKey = (id) => `rfcstudio:zoom:${id}`
+const KW = /\b(CREATE|TABLE|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|DEFAULT|CONSTRAINT|ALTER|ADD|ON|DELETE|CASCADE|SET|INDEX|GENERATED|BY|AS|IDENTITY|AUTO_INCREMENT|AUTOINCREMENT|ENGINE|CHARSET|RESTRICT|NO|ACTION)\b/
+
+/** Destaque simples de SQL, montado como elementos React (sem HTML cru). */
+function SqlHighlight({ sql }) {
+  return sql.split('\n').map((line, i) => (
+    <span key={i}>
+      {line.startsWith('--') ? <span className="cmt">{line}</span> : line.split(KW).map((part, j) => (j % 2 ? <span key={j} className="kw">{part}</span> : part))}
+      {'\n'}
+    </span>
+  ))
+}
+
+export function DatabaseTab({ project, content, edit, toast, undoAction }) {
+  const schema = content.schema
+  const [sel, setSel] = useState(null)
+  const [aside, setAside] = useState('tbl')
+  const [dlg, setDlg] = useState(null)
+  const [sqlInput, setSqlInput] = useState('')
+  const [zoom, setZoomState] = useState(() => Number(localStorage.getItem(zoomKey(project.id))) || 1)
+  const setZoom = (z) => {
+    setZoomState(z)
+    localStorage.setItem(zoomKey(project.id), String(z))
+  }
+
+  useEffect(() => {
+    if (sel && !findTable(schema, sel)) setSel(null)
+  }, [schema, sel])
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (dlg || e.target.matches?.('input, textarea, select')) return
+      if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
+        e.preventDefault()
+        edit((c) => {
+          c.schema.tables = c.schema.tables.filter((t) => t.id !== sel)
+          for (const t of c.schema.tables) for (const col of t.cols) if (col.ref && col.ref.t === sel) col.ref = null
+        })
+        setSel(null)
+        toast('Tabela excluída', undoAction)
+      } else if (e.key === 'Escape') setSel(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sel, dlg, edit, toast, undoAction])
+
+  function newTable(wrap) {
+    let n = 1
+    while (schema.tables.some((t) => t.name === 'tabela_' + n)) n++
+    const off = (schema.tables.length % 5) * 16
+    const t = {
+      id: nid('t'),
+      name: 'tabela_' + n,
+      jn: false,
+      x: Math.max(20, Math.round((wrap.scrollLeft + wrap.clientWidth / 2) / zoom - 125 + off)),
+      y: Math.round(wrap.scrollTop / zoom + 60 + off),
+      cols: [newColumn('id', 'BIGINT', { pk: true, nn: true, ai: true })],
+    }
+    edit((c) => c.schema.tables.push(t))
+    setSel(t.id)
+    setAside('tbl')
+  }
+
+  function openRelation(init) {
+    if (!schema.tables.length) return toast('Crie uma tabela primeiro')
+    if (init?.mode) return setDlg(init)
+    const b = findTable(schema, init?.b) || findTable(schema, sel) || schema.tables[schema.tables.length - 1]
+    const a = schema.tables.find((t) => t !== b) || b
+    setDlg({ mode: 'new', a: a.id, b: b.id, type: '1N', req: true, del: 'NO ACTION' })
+  }
+
+  function applyDialog(d) {
+    let res = null
+    edit((c) => (res = applyRelation(c.schema, d)))
+    setDlg(null)
+    if (res) {
+      setSel(res.selectId)
+      setAside('tbl')
+      toast(res.message, undoAction)
+    }
+  }
+
+  function removeDialogRelation() {
+    const d = dlg
+    setDlg(null)
+    edit((c) => { const col = findCol(findTable(c.schema, d.tid), d.cid); if (col) col.ref = null })
+    toast('Relação removida (a coluna foi mantida)', undoAction)
+  }
+
+  function importSql() {
+    if (!/create\s+(temporary\s+)?table/i.test(sqlInput)) return toast('Nenhum CREATE TABLE encontrado')
+    const tables = parseSQL(sqlInput)
+    if (!tables.length) return toast('Não consegui ler as tabelas')
+    edit((c) => {
+      c.schema.tables = tables
+      autoLayout(c.schema, 1200)
+    })
+    setSel(null)
+    toast(`${tables.length} tabela${tables.length === 1 ? '' : 's'} importada${tables.length === 1 ? '' : 's'}`, undoAction)
+  }
+
+  const sql = genSQL(schema, project.name)
+  const nCols = schema.tables.reduce((a, t) => a + t.cols.length, 0)
+  const nRels = schema.tables.reduce((a, t) => a + t.cols.filter((c) => c.ref).length, 0)
+
+  return (
+    <div className="dbgrid">
+      <datalist id="sql-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
+      <Canvas
+        schema={schema}
+        edit={edit}
+        sel={sel}
+        onSelect={(id) => { setSel(id); if (id) setAside('tbl') }}
+        onNewTable={newTable}
+        onLayout={(w) => { edit((c) => autoLayout(c.schema, w)); toast('Tabelas organizadas', undoAction) }}
+        onOpenRelation={openRelation}
+        zoom={zoom}
+        setZoom={setZoom}
+      />
+      <aside className="sp">
+        <div className="stabs" role="tablist">
+          {[['tbl', 'Tabela'], ['sql', 'SQL'], ['io', 'Importar']].map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={aside === k} onClick={() => setAside(k)}>{l}</button>
+          ))}
+        </div>
+        <section className="pane">
+          {aside === 'tbl' && <TablePanel schema={schema} sel={sel} edit={edit} onSelect={setSel} onOpenRelation={openRelation} onGoto={setSel} toast={toast} undoAction={undoAction} />}
+          {aside === 'sql' && (
+            <>
+              <div className="seg" role="group" aria-label="Dialeto">
+                {Object.entries(DIALECTS).map(([k, l]) => (
+                  <button key={k} aria-pressed={schema.dialect === k} onClick={() => edit((c) => (c.schema.dialect = k))}>{l}</button>
+                ))}
+              </div>
+              <div className="row between">
+                <label className="chk"><input type="checkbox" checked={schema.fkIdx} onChange={(e) => edit((c) => (c.schema.fkIdx = e.target.checked))} />Índices nas FKs</label>
+                <button className="btn pri sm" onClick={async () => toast((await copyText(sql)) ? 'SQL copiado' : 'Não consegui copiar')}>Copiar SQL</button>
+              </div>
+              <p className="stats">{schema.tables.length} tabela{schema.tables.length === 1 ? '' : 's'} · {nCols} coluna{nCols === 1 ? '' : 's'} · {nRels} relacionamento{nRels === 1 ? '' : 's'}</p>
+              <pre><SqlHighlight sql={sql} /></pre>
+            </>
+          )}
+          {aside === 'io' && (
+            <>
+              <p className="small">Cole um script com <code>CREATE TABLE</code> (PostgreSQL, MySQL ou SQLite). A importação substitui as tabelas deste projeto — dá para desfazer.</p>
+              <textarea className="mono io" value={sqlInput} onChange={(e) => setSqlInput(e.target.value)} spellCheck={false} aria-label="SQL para importar" placeholder={'CREATE TABLE usuarios (\n  id BIGSERIAL PRIMARY KEY,\n  email VARCHAR(255) NOT NULL UNIQUE\n);'} />
+              <div className="row mt">
+                <button className="btn pri sm" onClick={importSql}>Importar SQL</button>
+                <button className="btn sm" onClick={async () => toast((await copyText(genMermaid(schema))) ? 'Mermaid copiado' : 'Não consegui copiar')}>Copiar Mermaid (ER)</button>
+              </div>
+              <p className="small">O Mermaid funciona direto em README do GitHub, dentro de um bloco <code>```mermaid</code>.</p>
+            </>
+          )}
+        </section>
+      </aside>
+      {dlg && <RelationDialog schema={schema} initial={dlg} onApply={applyDialog} onRemove={removeDialogRelation} onClose={() => setDlg(null)} />}
+    </div>
+  )
+}
