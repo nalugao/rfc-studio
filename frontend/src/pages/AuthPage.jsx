@@ -60,7 +60,7 @@ export function AuthPage({ mode }) {
             <li key={a}><b>{a}</b><span>{b}</span></li>
           ))}
         </ol>
-        <p className="small-l">Código aberto · <a href="https://github.com/nalugao/rfc-studio">github.com/nalugao/rfc-studio</a></p>
+        <p className="small-l"><Link to="/docs">Como funciona: documentação</Link> · Código aberto em <a href="https://github.com/nalugao/rfc-studio">github.com/nalugao/rfc-studio</a></p>
       </section>
       <section className="auth-card">
         <div className="auth-theme"><ThemeSelect /></div>

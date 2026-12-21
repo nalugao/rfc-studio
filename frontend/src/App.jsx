@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx'
 import { WorkspaceProvider } from './workspace/WorkspaceContext.jsx'
 import { ToastProvider } from './components/Toast.jsx'
@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage.jsx'
 import { ProjectPage } from './project/ProjectPage.jsx'
 import { ThemeSelect } from './components/ThemeSelect.jsx'
 import { PublicPage } from './pages/PublicPage.jsx'
+import { DocsPage } from './pages/DocsPage.jsx'
 
 export function App() {
   return (
@@ -18,6 +19,7 @@ export function App() {
           <Route path="/entrar" element={<AuthPage mode="login" />} />
           <Route path="/cadastro" element={<AuthPage mode="register" />} />
           <Route path="/r/:token" element={<PublicPage />} />
+          <Route path="/docs" element={<DocsPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />
@@ -52,6 +54,7 @@ function AppLayout() {
         <button type="button" className="sbtn only-m" onClick={() => setSideOpen((v) => !v)} aria-expanded={sideOpen} aria-label="Projetos">☰<span className="hide-s"> Projetos</span></button>
         <a href="/" className="brand">RFC <b>Studio</b></a>
         <span id="save-slot" className="st" />
+        <Link to="/docs" className="help" title="Documentação">Ajuda</Link>
         <ThemeSelect />
       </header>
       <div className="app">

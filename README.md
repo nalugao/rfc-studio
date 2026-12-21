@@ -1,5 +1,7 @@
 # RFC Studio
 
+> **Documentação completa** — como usar cada aba, contribuir e hospedar — na página `/docs` do próprio app (sem login).
+
 **Organize o projeto antes do código.** Cada projeto segue a lógica de uma RFC: entender o problema, desenhar a solução, detalhar banco de dados, rotas, fluxos e erros — e no fim o documento se monta sozinho, pronto para revisão.
 
 [![CI](https://github.com/nalugao/rfc-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/nalugao/rfc-studio/actions/workflows/ci.yml)
@@ -89,6 +91,8 @@ Variáveis de ambiente:
 | `APP_JWT_TTL` | Validade do login | `7d` |
 | `APP_REGISTRATION_ENABLED` | Permite criar contas novas | `true` |
 | `APP_MAX_PROJECT_BYTES` | Tamanho máximo de um projeto | `2000000` |
+| `APP_VERSION_INTERVAL` | Intervalo mínimo entre versões automáticas do histórico | `10m` |
+| `APP_CORS_ORIGINS` | Origens extras no CORS (só para desenvolvimento) | vazio |
 | `PORT` | Porta HTTP | `8080` |
 
 ## Contribuindo

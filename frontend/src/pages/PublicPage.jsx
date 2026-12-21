@@ -64,7 +64,7 @@ export function PublicPage() {
               </div>
             </div>
             <RfcPaper name={state.name} content={state.content} />
-            <p className="pub-foot small">Feito com <Link to="/">RFC Studio</Link>, ferramenta aberta para planejar projetos antes do código.</p>
+            <p className="pub-foot small">Feito com <Link to="/docs">RFC Studio</Link>, ferramenta aberta para planejar projetos antes do código.</p>
           </div>
         )}
       </main>

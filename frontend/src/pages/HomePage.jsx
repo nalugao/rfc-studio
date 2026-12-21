@@ -31,6 +31,7 @@ export function HomePage() {
       </p>
       <div className="row">
         <button className="btn pri" onClick={() => setCreating(true)}>+ Novo projeto</button>
+        {!projects.length && <Link className="btn" to="/docs">Como funciona</Link>}
       </div>
       {!loading && recent.length > 0 && (
         <>
