@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, relations, rowY, tableHeight } from '../../lib/schema.js'
+import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, pkCols, relations, rowY, tableHeight } from '../../lib/schema.js'
 import { byId } from '../listOps.js'
 
 /** Botões de cada linha: liga e desliga direto no card. */
@@ -12,7 +12,7 @@ const ZSTEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 const clampZ = (z) => Math.min(2, Math.max(0.25, z))
 
 /** Canvas do banco: tabelas arrastáveis, linhas de relacionamento, zoom e edição direta no card. */
-export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOpenRelation, zoom, setZoom }) {
+export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOpenRelation, zoom, setZoom, issues = [], onFix }) {
   const wrapRef = useRef(null)
   const boardRef = useRef(null)
   const drag = useRef(null)
@@ -203,9 +203,11 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
   /* ---------- linhas ---------- */
   const lines = []
   const labels = []
-  for (const { t, c, r, one, required } of relations(schema)) {
-    const ay = rowY(t, c.id)
-    const by = rowY(r, c.ref.c)
+  const rels = relations(schema)
+  const avgY = (tb, cols) => cols.reduce((a, x) => a + rowY(tb, x.id), 0) / cols.length
+  for (const { key, t, c, cols, r, rcs, one, required } of rels) {
+    const ay = avgY(t, cols)
+    const by = avgY(r, rcs)
     const a = { l: t.x, r: t.x + TABLE_W }
     const b = { l: r.x, r: r.x + TABLE_W }
     let x1, x2, d1, d2
@@ -224,15 +226,45 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
     }
     const mx = (4 * x1 + 4 * x2 + 3 * k * (d1 + d2)) / 8
     const my = (ay + by) / 2
-    lines.push(<g key={c.id}><path className={'ln' + hot} d={d} />{circles}</g>)
+    lines.push(<g key={key}><path className={'ln' + hot} d={d} />{circles}</g>)
+    const txt = (one ? '1:1' : '1:N') + (cols.length > 1 ? `·${cols.length}` : '')
+    const lw = cols.length > 1 ? 50 : 38
     labels.push(
-      <g key={'l' + c.id} className={'lb' + hot} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onOpenRelation({ mode: 'edit', tid: t.id, cid: c.id, type: one ? '11' : '1N', req: required, del: c.del }) }}>
-        <title>Editar relacionamento</title>
-        <rect x={mx - 19} y={my - 11} width="38" height="22" rx="6" />
-        <text x={mx} y={my}>{one ? '1:1' : '1:N'}</text>
+      <g key={'l' + key} className={'lb' + hot} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onOpenRelation({ mode: 'edit', tid: t.id, cid: c.id, type: one ? '11' : '1N', req: required, del: c.del }) }}>
+        <title>{cols.length > 1 ? `Editar relacionamento (FK de ${cols.length} colunas)` : 'Editar relacionamento'}</title>
+        <rect x={mx - lw / 2} y={my - 11} width={lw} height="22" rx="6" />
+        <text x={mx} y={my}>{txt}</text>
       </g>,
     )
   }
+  /* contornos: PK composta, FK de várias colunas, UNIQUE composto */
+  const groupsOf = (t) => {
+    const idx = (ids) => ids.map((id) => t.cols.findIndex((c) => c.id === id)).filter((i) => i >= 0).sort((a, b) => a - b)
+    const out = []
+    const pk = pkCols(t)
+    if (pk.length > 1) out.push({ k: 'pk', key: 'pk', rows: idx(pk.map((c) => c.id)), tag: null, title: 'Chave primária composta' })
+    for (const rel of rels) if (rel.t === t && rel.cols.length > 1) out.push({ k: 'fk', key: 'fk' + rel.key, rows: idx(rel.cols.map((c) => c.id)), tag: 'FK', title: `FK composta → ${rel.r.name}` })
+    for (const k of t.keys || []) if (k.kind === 'uq' && k.cols.length > 1) out.push({ k: 'uq', key: 'uq' + k.id, rows: idx(k.cols.map((x) => x.c)), tag: `UQ ${k.cols.length}`, title: 'UNIQUE composto' })
+    const used = []
+    return out.flatMap((g) => {
+      const runs = []
+      for (const i of g.rows) {
+        const last = runs[runs.length - 1]
+        if (last && last.end === i - 1) last.end = i
+        else runs.push({ start: i, end: i })
+      }
+      return runs.map((run, n) => {
+        let tagTop = null
+        if (g.tag && n === 0) {
+          tagTop = HEAD_H + ((run.start + run.end + 1) / 2) * ROW_H - 9
+          while (used.some((y) => Math.abs(y - tagTop) < 18)) tagTop += 20
+          used.push(tagTop)
+        }
+        return { ...g, id: g.key + '-' + n, top: HEAD_H + run.start * ROW_H, height: (run.end - run.start + 1) * ROW_H, tagTop }
+      })
+    })
+  }
+
   let tmp = null
   if (link) {
     const t = findTable(schema, link.tid)
@@ -255,6 +287,16 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
           <button onClick={fit} title="Mostrar todas as tabelas">Ajustar</button>
         </div>
       </div>
+      {issues.length > 0 && (
+        <div className="warnbar" role="status">
+          {issues.map((x) => (
+            <div className="wi" key={x.key}>
+              <span>{x.msg}</span>
+              {x.fixable && <button className="btn sm" onClick={() => onFix(x)}>Corrigir</button>}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="wrap" ref={wrapRef}>
         <div className="sizer" style={{ width: bw * zoom, height: bh * zoom }}>
           <div
@@ -273,7 +315,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
               >
                 <div className="th" style={{ height: HEAD_H }} onPointerDown={(e) => startDrag(e, t)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
                   <span>{t.name || 'sem_nome'}</span>
-                  <small>{t.jn ? 'N:N' : `${t.cols.length} col`}</small>
+                  <small>{t.jn ? 'N:N' : `${pkCols(t).length > 1 ? 'PK composta · ' : ''}${t.cols.length} col`}</small>
                 </div>
                 {t.cols.map((c) => {
                   const editing = inline && inline.tid === t.id && inline.cid === c.id ? inline.field : null
@@ -326,6 +368,12 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                     </div>
                   )
                 })}
+                {groupsOf(t).map((g) => (
+                  <div key={g.id}>
+                    <div className={'grp grp-' + g.k} style={{ top: g.top, height: g.height }} title={g.title} />
+                    {g.tagTop != null && <i className={'gtag gtag-' + g.k} style={{ top: g.tagTop }} title={g.title}>{g.tag}</i>}
+                  </div>
+                ))}
                 {colDrag?.tid === t.id && colDrag.to !== colDrag.from && colDrag.to !== colDrag.from + 1 && (
                   <div className="col-drop" style={{ top: HEAD_H + colDrag.to * ROW_H - 2 }} />
                 )}

@@ -9,8 +9,9 @@ export const outText = (content, o) => {
   return [o.status, x ? x.code : '', o.when].filter(Boolean).join(' ')
 }
 
-export const relationText = ({ t, c, r, rc, one, required }) =>
-  `${t.name}.${c.name} → ${r.name}.${rc.name} · ${one ? '1:1' : 'N:1'} · ${required ? 'obrigatório' : 'opcional'}${c.del !== 'NO ACTION' ? ' · ON DELETE ' + c.del : ''}`
+const names = (cols) => (cols.length === 1 ? cols[0].name : `(${cols.map((x) => x.name).join(', ')})`)
+export const relationText = ({ t, c, cols, r, rcs, one, required }) =>
+  `${t.name}.${names(cols)} → ${r.name}.${names(rcs)} · ${one ? '1:1' : 'N:1'} · ${required ? 'obrigatório' : 'opcional'}${c.del !== 'NO ACTION' ? ' · ON DELETE ' + c.del : ''}`
 
 const stripNumber = (l) => l.replace(/^\d+[.)]\s*/, '')
 const byCode = (a, b) => a.code.localeCompare(b.code)

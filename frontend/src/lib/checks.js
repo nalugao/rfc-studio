@@ -1,4 +1,5 @@
 import { errorById, inGeneralRules, usesOf } from './errors.js'
+import { relationIssue, relations } from './schema.js'
 
 /**
  * Pendências antes do código. Cada item diz em qual aba resolver.
@@ -7,13 +8,17 @@ import { errorById, inGeneralRules, usesOf } from './errors.js'
 export function checks(content) {
   const out = []
   const r = content.rfc
-  const add = (tab, msg) => out.push({ tab, msg })
+  const add = (tab, msg, fix) => out.push(fix ? { tab, msg, fix } : { tab, msg })
   if (!r.problem.trim()) add('contexto', 'Descreva o problema em Contexto')
   if (!r.guarantees.length) add('contexto', 'Liste as garantias que o serviço precisa sustentar')
   if (!r.solution.trim()) add('contexto', 'Explique a solução de forma macro')
   if (!r.challenge.what.trim()) add('contexto', 'Defina o principal desafio')
   if (!content.schema.tables.length) add('banco', 'Modele as tabelas do banco')
   for (const t of content.schema.tables) if (!t.cols.some((c) => c.pk)) add('banco', `Tabela ${t.name} sem chave primária`)
+  for (const rel of relations(content.schema)) {
+    const issue = relationIssue(rel)
+    if (issue) add('banco', issue.msg, issue.fixable ? { tid: rel.t.id, cid: rel.c.id } : null)
+  }
   if (!content.endpoints.length) add('endpoints', 'Liste os endpoints')
   for (const e of content.endpoints) {
     const id = `${e.method} ${e.path}`

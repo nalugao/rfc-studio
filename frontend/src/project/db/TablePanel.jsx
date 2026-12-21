@@ -1,4 +1,5 @@
-import { findCol, findTable, is11, newColumn } from '../../lib/schema.js'
+import { clearRefs, dropRelation, findTable, newColumn, pruneKeys, relations } from '../../lib/schema.js'
+import { KeysSection } from './KeysSection.jsx'
 import { nid } from '../../lib/ids.js'
 import { byId, moveUp, removeById } from '../listOps.js'
 
@@ -15,9 +16,11 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
 
   const upd = (fn, key) => edit((c) => fn(findTable(c.schema, t.id), c), key)
   const setCol = (cid, key, v) => upd((tb) => (byId(tb.cols, cid)[key] = v), `col.${cid}.${key}`)
-  const outs = t.cols.filter((c) => c.ref && findCol(findTable(schema, c.ref.t), c.ref.c))
-  const ins = schema.tables.flatMap((o) => (o.id === t.id ? [] : o.cols.filter((c) => c.ref && c.ref.t === t.id).map((c) => ({ o, c }))))
-  const editRel = (tb, c) => onOpenRelation({ mode: 'edit', tid: tb.id, cid: c.id, type: is11(tb, c) ? '11' : '1N', req: c.nn || c.pk, del: c.del })
+  const rels = relations(schema)
+  const outs = rels.filter((x) => x.t.id === t.id)
+  const ins = rels.filter((x) => x.r.id === t.id && x.t.id !== t.id)
+  const names = (cols) => (cols.length === 1 ? cols[0].name : `(${cols.map((x) => x.name).join(', ')})`)
+  const editRel = (x) => onOpenRelation({ mode: 'edit', tid: x.t.id, cid: x.c.id, type: x.one ? '11' : '1N', req: x.required, del: x.c.del })
 
   function toggleFlag(cid, flag, value) {
     upd((tb) => {
@@ -29,8 +32,11 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
 
   function removeColumn(cid) {
     edit((c) => {
-      removeById(findTable(c.schema, t.id).cols, cid)
-      for (const tb of c.schema.tables) for (const col of tb.cols) if (col.ref && col.ref.c === cid) col.ref = null
+      const tb = findTable(c.schema, t.id)
+      dropRelation(tb, cid)
+      removeById(tb.cols, cid)
+      clearRefs(c.schema, (r) => r.c === cid)
+      pruneKeys(c.schema)
     })
     toast('Coluna removida', undoAction)
   }
@@ -39,7 +45,8 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
     const map = {}
     const copy = { ...structuredClone(t), id: nid('t'), name: t.name + '_copia', x: t.x + 30, y: t.y + 30 }
     copy.cols.forEach((c) => { const n = nid('c'); map[c.id] = n; c.id = n })
-    copy.cols.forEach((c) => { if (c.ref && c.ref.t === t.id) c.ref = { t: copy.id, c: map[c.ref.c] } })
+    copy.cols.forEach((c) => { if (c.ref && c.ref.t === t.id) c.ref = { ...c.ref, t: copy.id, c: map[c.ref.c] } })
+    copy.keys = (copy.keys || []).map((k) => ({ ...k, id: nid('k'), cols: k.cols.map((x) => ({ ...x, c: map[x.c] })) }))
     edit((c) => c.schema.tables.push(copy))
     onSelect(copy.id)
   }
@@ -47,7 +54,7 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
   function removeTable() {
     edit((c) => {
       removeById(c.schema.tables, t.id)
-      for (const tb of c.schema.tables) for (const col of tb.cols) if (col.ref && col.ref.t === t.id) col.ref = null
+      clearRefs(c.schema, (r) => r.t === t.id)
     })
     onSelect(null)
     toast('Tabela excluída', undoAction)
@@ -67,17 +74,14 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
           <>
             <p className="small">Esta tabela aponta para:</p>
             <ul>
-              {outs.map((c) => {
-                const r = findTable(schema, c.ref.t)
-                return (
-                  <li key={c.id}>
-                    <span className="badge">{is11(t, c) ? '1:1' : 'N:1'}</span>
-                    <span><code>{c.name}</code> → <button className="lnk" onClick={() => onGoto(r.id)}>{r.name}</button>.<code>{findCol(r, c.ref.c).name}</code></span>
-                    <button className="ic" onClick={() => editRel(t, c)} aria-label="Editar relação">✎</button>
-                    <button className="ic" onClick={() => { setCol(c.id, 'ref', null); toast('Relação removida (a coluna foi mantida)', undoAction) }} aria-label="Remover relação">×</button>
-                  </li>
-                )
-              })}
+              {outs.map((x) => (
+                <li key={x.key}>
+                  <span className="badge">{x.one ? '1:1' : 'N:1'}</span>
+                  <span><code>{names(x.cols)}</code> → <button className="lnk" onClick={() => onGoto(x.r.id)}>{x.r.name}</button>.<code>{names(x.rcs)}</code></span>
+                  <button className="ic" onClick={() => editRel(x)} aria-label="Editar relação">✎</button>
+                  <button className="ic" onClick={() => { upd((tb) => dropRelation(tb, x.c.id)); toast(x.cols.length > 1 ? 'Relação removida (as colunas foram mantidas)' : 'Relação removida (a coluna foi mantida)', undoAction) }} aria-label="Remover relação">×</button>
+                </li>
+              ))}
             </ul>
           </>
         )}
@@ -85,11 +89,11 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
           <>
             <p className="small">Apontam para esta tabela:</p>
             <ul>
-              {ins.map(({ o, c }) => (
-                <li key={c.id}>
-                  <span className="badge">{is11(o, c) ? '1:1' : '1:N'}</span>
-                  <span><button className="lnk" onClick={() => onGoto(o.id)}>{o.name}</button>.<code>{c.name}</code> → esta tabela</span>
-                  <button className="ic" onClick={() => editRel(o, c)} aria-label="Editar relação">✎</button>
+              {ins.map((x) => (
+                <li key={x.key}>
+                  <span className="badge">{x.one ? '1:1' : '1:N'}</span>
+                  <span><button className="lnk" onClick={() => onGoto(x.t.id)}>{x.t.name}</button>.<code>{names(x.cols)}</code> → esta tabela</span>
+                  <button className="ic" onClick={() => editRel(x)} aria-label="Editar relação">✎</button>
                 </li>
               ))}
             </ul>
@@ -99,6 +103,9 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
         <button className="btn pri sm" onClick={() => onOpenRelation({ b: t.id })}>+ Nova relação</button>
       </div>
 
+      <KeysSection key={t.id} t={t} upd={upd} toast={toast} undoAction={undoAction} />
+
+      <h3>Colunas</h3>
       {t.cols.map((c, i) => (
         <div className="col" key={c.id}>
           <div className="r1">

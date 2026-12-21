@@ -14,7 +14,7 @@ Projetos ficam organizados em **pastas**. Cada projeto tem seis abas, na ordem d
 | Aba | Para quê |
 |---|---|
 | **Contexto** | Problema, garantias (e o que acontece se falharem), fora do escopo, solução macro, alternativas descartadas e principal desafio. |
-| **Banco de dados** | Canvas com tabelas arrastáveis, zoom, edição de nome e tipo direto no card, relacionamentos 1:1, 1:N, N:1 e N:N (com tabela intermediária automática), notação pé de galinha, SQL para PostgreSQL/MySQL/SQLite, importação de `CREATE TABLE` e exportação em Mermaid. |
+| **Banco de dados** | Canvas com tabelas arrastáveis, zoom, edição de nome e tipo direto no card, relacionamentos 1:1, 1:N, N:1 e N:N (com tabela intermediária automática), chaves compostas (PK, FK e UNIQUE de várias colunas, com aviso e correção de FK incompleta), índices, notação pé de galinha, SQL para PostgreSQL/MySQL/SQLite, importação de `CREATE TABLE` e exportação em Mermaid. |
 | **Endpoints** | Método, caminho, responsabilidade, entrada e cada saída possível (status + erro do catálogo + quando). |
 | **Fluxos** | Diagramas de sequência: participantes, chamadas, respostas, notas e blocos `opt`/`alt`/`loop`, com explicação passo a passo. |
 | **Erros** | Catálogo de erros com códigos automáticos, formato da resposta e onde cada erro é usado. |

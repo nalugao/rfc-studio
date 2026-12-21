@@ -42,19 +42,25 @@ export function RelationDialog({ schema, initial, onApply, onRemove, onClose }) 
         ['NN', 'N : N', 'Muitos para muitos', 'many', 'many', `${an} N ↔ N ${bn}`, 'cria tabela intermediária'],
       ]
 
+  const list = (xs) => (xs.length === 1 ? xs[0] : `(${xs.join(', ')})`)
+  const parts = p.parts || []
+  const composite = parts.length > 1
   let preview = ''
-  if (!p.err) {
-    preview =
-      dlg.type === 'NN'
-        ? `CREATE TABLE ${p.jn}\n  ${p.na} ${fkType(p.pa)} → ${an}.${p.pa.name}\n  ${p.nb} ${fkType(p.pb)} → ${bn}.${p.pb.name}\n  PRIMARY KEY (${p.na}, ${p.nb})`
-        : `${cn}.${p.name} ${fkType(p.pc)}${dlg.req ? ' NOT NULL' : ''}${dlg.type === '11' ? ' UNIQUE' : ''}\n  → ${pn}.${p.pc.name}${isEdit ? '' : p.cc ? '   (usa a coluna existente)' : '   (nova coluna)'}`
+  if (!p.err && dlg.type === 'NN') {
+    const side = (pcs, names, tn) => pcs.map((pc, i) => `  ${names[i]} ${fkType(pc)} → ${tn}.${pc.name}`).join('\n')
+    preview = `CREATE TABLE ${p.jn}\n${side(p.pa, p.na, an)}\n${side(p.pb, p.nb, bn)}\n  PRIMARY KEY (${[...p.na, ...p.nb].join(', ')})`
+  } else if (!p.err && composite) {
+    preview = `FOREIGN KEY ${list(parts.map((x) => x.name))}\n  REFERENCES ${pn} ${list(parts.map((x) => x.pc.name))}${dlg.type === '11' ? `\nUNIQUE ${list(parts.map((x) => x.name))}` : ''}`
+  } else if (!p.err) {
+    preview = `${cn}.${p.name} ${fkType(p.pc)}${dlg.req ? ' NOT NULL' : ''}${dlg.type === '11' ? ' UNIQUE' : ''}\n  → ${pn}.${p.pc.name}${isEdit ? '' : p.cc ? '   (usa a coluna existente)' : '   (nova coluna)'}`
   }
+  const setName = (pcId, v) => setDlg((d) => ({ ...d, names: { ...(d.names || {}), [pcId]: v } }))
 
   return (
     <Modal title={isEdit ? 'Editar relacionamento' : 'Novo relacionamento'} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (!p.err) onApply(dlg) }}>
         {isEdit ? (
-          <p className="desc">{cn}.<b>{p.name}</b> → {pn}.<b>{p.pc.name}</b></p>
+          <p className="desc">{cn}.<b>{list(parts.map((x) => x.cc.name))}</b> → {pn}.<b>{list(parts.map((x) => x.pc.name))}</b></p>
         ) : (
           <div className="pair">
             <label className="fld"><span>Tabela A</span>
@@ -84,6 +90,27 @@ export function RelationDialog({ schema, initial, onApply, onRemove, onClose }) 
             </label>
           ))}
         </div>
+
+        {!isEdit && dlg.type !== 'NN' && composite && (
+          <>
+            <h4>Colunas da chave</h4>
+            <p className="desc">A chave de {pn} tem {parts.length} colunas, então a FK também terá {parts.length}. Para usar uma coluna que já existe em {cn}, digite o nome dela.</p>
+            <div className="fkparts">
+              <div className="fp"><span>{pn} (pai)</span><span /><span>{cn} (filha)</span><span>tipo</span></div>
+              {parts.map((x) => (
+                <div className="fp" key={x.pc.id}>
+                  <code>{x.pc.name}</code>
+                  <span className="arr" aria-hidden="true">→</span>
+                  <span>
+                    <input value={dlg.names?.[x.pc.id] ?? x.name} onChange={(e) => setName(x.pc.id, e.target.value)} aria-label={`Coluna de ${cn} para ${x.pc.name}`} spellCheck={false} />
+                    {x.cc && <span className="ex">usa a coluna existente</span>}
+                  </span>
+                  <code className="small">{fkType(x.pc)}</code>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         {dlg.type === 'NN' ? (
           <p className="desc">No banco, N:N vira uma tabela intermediária com uma FK para cada lado e chave primária composta. Apagar um registro de qualquer lado apaga suas ligações (ON DELETE CASCADE).</p>

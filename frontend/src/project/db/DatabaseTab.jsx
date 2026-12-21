@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, findTable, findCol, newColumn, parseSQL } from '../../lib/schema.js'
+import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, clearRefs, dropRelation, findTable, fixRelation, newColumn, parseSQL, relationIssue, relations } from '../../lib/schema.js'
 import { nid } from '../../lib/ids.js'
 import { copyText } from '../../components/fields.jsx'
 import { Canvas } from './Canvas.jsx'
@@ -42,7 +42,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
         e.preventDefault()
         edit((c) => {
           c.schema.tables = c.schema.tables.filter((t) => t.id !== sel)
-          for (const t of c.schema.tables) for (const col of t.cols) if (col.ref && col.ref.t === sel) col.ref = null
+          clearRefs(c.schema, (r) => r.t === sel)
         })
         setSel(null)
         toast('Tabela excluída', undoAction)
@@ -63,6 +63,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
       x: Math.max(20, Math.round((wrap.scrollLeft + wrap.clientWidth / 2) / zoom - 125 + off)),
       y: Math.round(wrap.scrollTop / zoom + 60 + off),
       cols: [newColumn('id', 'BIGINT', { pk: true, nn: true, ai: true })],
+      keys: [],
     }
     edit((c) => c.schema.tables.push(t))
     setSel(t.id)
@@ -91,7 +92,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
   function removeDialogRelation() {
     const d = dlg
     setDlg(null)
-    edit((c) => { const col = findCol(findTable(c.schema, d.tid), d.cid); if (col) col.ref = null })
+    edit((c) => { const t = findTable(c.schema, d.tid); if (t) dropRelation(t, d.cid) })
     toast('Relação removida (a coluna foi mantida)', undoAction)
   }
 
@@ -109,7 +110,15 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
 
   const sql = genSQL(schema, project.name)
   const nCols = schema.tables.reduce((a, t) => a + t.cols.length, 0)
-  const nRels = schema.tables.reduce((a, t) => a + t.cols.filter((c) => c.ref).length, 0)
+  const rels = relations(schema)
+  const nRels = rels.length
+  const issues = rels.flatMap((rel) => { const i = relationIssue(rel); return i ? [{ ...i, key: rel.key, tid: rel.t.id, cid: rel.c.id }] : [] })
+  function fixIssue(x) {
+    let msg = null
+    edit((c) => (msg = fixRelation(c.schema, x.tid, x.cid)))
+    setSel(x.tid)
+    if (msg) toast(msg, undoAction)
+  }
 
   return (
     <div className="dbgrid">
@@ -124,6 +133,8 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
         onOpenRelation={openRelation}
         zoom={zoom}
         setZoom={setZoom}
+        issues={issues}
+        onFix={fixIssue}
       />
       <aside className="sp">
         <div className="stabs" role="tablist">
