@@ -7,6 +7,7 @@ import { Sidebar } from './components/Sidebar.jsx'
 import { AuthPage } from './pages/AuthPage.jsx'
 import { HomePage } from './pages/HomePage.jsx'
 import { ProjectPage } from './project/ProjectPage.jsx'
+import { ThemeSelect } from './components/ThemeSelect.jsx'
 
 export function App() {
   return (
@@ -46,9 +47,10 @@ function AppLayout() {
   return (
     <div className={'shell' + (sideOpen ? ' side-open' : '')}>
       <header className="top">
-        <button type="button" className="sbtn only-m" onClick={() => setSideOpen((v) => !v)} aria-expanded={sideOpen}>☰ Projetos</button>
+        <button type="button" className="sbtn only-m" onClick={() => setSideOpen((v) => !v)} aria-expanded={sideOpen} aria-label="Projetos">☰<span className="hide-s"> Projetos</span></button>
         <a href="/" className="brand">RFC <b>Studio</b></a>
         <span id="save-slot" className="st" />
+        <ThemeSelect />
       </header>
       <div className="app">
         <Sidebar onNavigate={() => setSideOpen(false)} />

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { Field } from '../components/fields.jsx'
+import { ThemeSelect } from '../components/ThemeSelect.jsx'
 
 const STEPS = [
   ['Contexto', 'problema, garantias, escopo'],
@@ -62,6 +63,7 @@ export function AuthPage({ mode }) {
         <p className="small-l">Código aberto · <a href="https://github.com/nalugao/rfc-studio">github.com/nalugao/rfc-studio</a></p>
       </section>
       <section className="auth-card">
+        <div className="auth-theme"><ThemeSelect /></div>
         <form onSubmit={submit} noValidate>
           <h2>{isRegister ? 'Criar conta' : 'Entrar'}</h2>
           {isRegister && (

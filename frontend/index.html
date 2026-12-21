@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="RFC Studio — organize o projeto antes do código: contexto, banco de dados, endpoints, fluxos e erros, no formato de uma RFC." />
-    <meta name="theme-color" content="#06222e" />
+    <meta name="theme-color" content="#041b26" />
+    <script>
+      try {
+        var t = localStorage.getItem('rfcstudio:theme')
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
