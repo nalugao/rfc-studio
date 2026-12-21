@@ -20,6 +20,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
   const [wrapSize, setWrapSize] = useState({ w: 800, h: 600 })
   const [link, setLink] = useState(null)
   const [inline, setInline] = useState(null) // { tid, cid, field }
+  const [colDrag, setColDrag] = useState(null) // { tid, cid, from, to }
 
   useEffect(() => {
     const el = wrapRef.current
@@ -136,6 +137,36 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
     onOpenRelation(guessRelation(aT, findCol(aT, link.cid), bT, over.cid ? findCol(bT, over.cid) : null))
   }
 
+  /* ---------- arrastar coluna para mudar a ordem ---------- */
+  const startColDrag = (e, t, c) => {
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    onSelect(t.id)
+    setInline(null)
+    const from = t.cols.findIndex((x) => x.id === c.id)
+    setColDrag({ tid: t.id, cid: c.id, from, to: from })
+  }
+  const moveColDrag = (e) => {
+    if (!colDrag) return
+    const t = findTable(schema, colDrag.tid)
+    // "to" é a fronteira entre linhas (0 = antes da primeira, n = depois da última)
+    const to = Math.max(0, Math.min(t.cols.length, Math.round((boardPoint(e).my - t.y - HEAD_H) / ROW_H)))
+    if (to !== colDrag.to) setColDrag((d) => ({ ...d, to }))
+  }
+  const endColDrag = () => {
+    const d = colDrag
+    setColDrag(null)
+    if (!d) return
+    const to = d.to > d.from ? d.to - 1 : d.to
+    if (to === d.from) return
+    edit((c) => {
+      const cols = findTable(c.schema, d.tid).cols
+      const [moved] = cols.splice(d.from, 1)
+      cols.splice(to, 0, moved)
+    })
+  }
+
   /* ---------- edição direta no card ---------- */
   const commitInline = (value, then) => {
     const cur = inline
@@ -250,11 +281,20 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                     <div
                       key={c.id}
                       data-c={c.id}
-                      className={'tr' + (link?.over?.cid === c.id ? ' drop' : '')}
+                      className={'tr' + (link?.over?.cid === c.id ? ' drop' : '') + (colDrag?.cid === c.id ? ' moving' : '')}
                       style={{ height: ROW_H }}
                       title={c.note || undefined}
                       onPointerDown={() => onSelect(t.id)}
                     >
+                      <span
+                        className="grip"
+                        title="Arraste para mudar a ordem"
+                        aria-hidden="true"
+                        onPointerDown={(e) => startColDrag(e, t, c)}
+                        onPointerMove={moveColDrag}
+                        onPointerUp={endColDrag}
+                        onPointerCancel={() => setColDrag(null)}
+                      >⋮⋮</span>
                       <span className="flags">
                         {FLAGS.map(([f, label, title]) => (
                           <button
@@ -286,6 +326,9 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                     </div>
                   )
                 })}
+                {colDrag?.tid === t.id && colDrag.to !== colDrag.from && colDrag.to !== colDrag.from + 1 && (
+                  <div className="col-drop" style={{ top: HEAD_H + colDrag.to * ROW_H - 2 }} />
+                )}
                 <button className="addc" title="Adicionar coluna" aria-label={`Adicionar coluna em ${t.name}`} onPointerDown={(e) => e.preventDefault()} onClick={() => addColumn(t)}>+</button>
               </div>
             ))}
@@ -304,6 +347,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
         <span>nome? = aceita NULL</span>
         <span><b className="pink">●</b> arraste para relacionar</span>
         <span>clique no nome ou tipo para editar</span>
+        <span>⋮⋮ arraste para reordenar</span>
         <span>Ctrl + roda = zoom</span>
       </div>
     </div>
