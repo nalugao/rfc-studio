@@ -5,7 +5,7 @@ export const DIALECTS = { pg: 'PostgreSQL', my: 'MySQL', lite: 'SQLite' }
 const RESERVED = new Set(['user', 'order', 'group', 'table', 'select', 'from', 'where', 'check', 'default', 'references', 'primary', 'key', 'index', 'desc', 'limit', 'value', 'values', 'column', 'to'])
 
 /* ---------- geometria do canvas (sem medir o DOM) ---------- */
-export const TABLE_W = 250
+export const TABLE_W = 290
 export const HEAD_H = 38
 export const ROW_H = 28
 export const tableHeight = (t) => HEAD_H + Math.max(1, t.cols.length) * ROW_H
@@ -139,12 +139,12 @@ export function guessRelation(aT, aC, bT, bC) {
 export function autoLayout(schema, width = 1200) {
   const n = schema.tables.length
   if (!n) return
-  const per = Math.max(1, Math.min(Math.ceil(Math.sqrt(n * 1.5)), Math.floor((width - 40) / 310) || 1))
+  const per = Math.max(1, Math.min(Math.ceil(Math.sqrt(n * 1.5)), Math.floor((width - 40) / 350) || 1))
   let y = 40
   for (let r = 0; r * per < n; r++) {
     let h = 0
     schema.tables.slice(r * per, r * per + per).forEach((t, i) => {
-      t.x = 40 + i * 310
+      t.x = 40 + i * 350
       t.y = y
       h = Math.max(h, tableHeight(t))
     })

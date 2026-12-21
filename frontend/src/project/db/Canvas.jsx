@@ -2,6 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, relations, rowY, tableHeight } from '../../lib/schema.js'
 import { byId } from '../listOps.js'
 
+/** Botões de cada linha: liga e desliga direto no card. */
+const FLAGS = [
+  ['pk', 'PK', 'Chave primária'],
+  ['nn', 'NN', 'NOT NULL — obrigatório'],
+  ['uq', 'UQ', 'UNIQUE — valor único'],
+]
 const ZSTEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 const clampZ = (z) => Math.min(2, Math.max(0.25, z))
 
@@ -144,6 +150,14 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
       setInline(t.cols[i + 1] ? { tid: t.id, cid: t.cols[i + 1].id, field: 'name' } : null)
     } else setInline(null)
   }
+  const toggleFlag = (tid, cid, flag) => {
+    edit((c) => {
+      const col = byId(findTable(c.schema, tid).cols, cid)
+      if (flag === 'nn' && col.pk) return // PK é sempre NOT NULL
+      col[flag] = !col[flag]
+      if (flag === 'pk' && col.pk) col.nn = true
+    })
+  }
   const addColumn = (t) => {
     let n = t.cols.length
     let name
@@ -241,16 +255,28 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                       title={c.note || undefined}
                       onPointerDown={() => onSelect(t.id)}
                     >
-                      <b className="k">
-                        {c.pk && <i className="pk">PK</i>}
-                        {c.ref && <i className="fk">FK</i>}
-                        {!c.pk && c.uq && <i className="fk">UK</i>}
-                      </b>
-                      {editing === 'name' ? (
-                        <InlineInput value={c.name} label="Nome da coluna" onCommit={commitInline} onCancel={() => setInline(null)} enterThen="type" />
-                      ) : (
-                        <span className={'cn' + (c.nn || c.pk ? '' : ' nul')} title="Clique para renomear" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'name' }) }}>{c.name || '—'}</span>
-                      )}
+                      <span className="flags">
+                        {FLAGS.map(([f, label, title]) => (
+                          <button
+                            key={f}
+                            type="button"
+                            className={`flag f-${f}${c[f] ? ' on' : ''}`}
+                            aria-pressed={c[f]}
+                            aria-label={`${title} em ${c.name}`}
+                            title={f === 'nn' && c.pk ? 'NOT NULL — sempre ligado na chave primária' : title}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => { e.stopPropagation(); onSelect(t.id); toggleFlag(t.id, c.id, f) }}
+                          >{label}</button>
+                        ))}
+                      </span>
+                      <span className="namecell">
+                        {c.ref && <i className="fk-tag" title="Chave estrangeira">FK</i>}
+                        {editing === 'name' ? (
+                          <InlineInput value={c.name} label="Nome da coluna" onCommit={commitInline} onCancel={() => setInline(null)} enterThen="type" />
+                        ) : (
+                          <span className={'cn' + (c.nn || c.pk ? '' : ' nul')} title="Clique para renomear" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'name' }) }}>{c.name || '—'}</span>
+                        )}
+                      </span>
                       {editing === 'type' ? (
                         <InlineInput value={c.type} label="Tipo da coluna" list="sql-types" type onCommit={commitInline} onCancel={() => setInline(null)} />
                       ) : (
@@ -274,7 +300,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
         </div>
       </div>
       <div className="legend">
-        <span><i className="k"><i className="pk">PK</i><i className="fk">FK</i></i></span>
+        <span><i className="flag f-pk on">PK</i> <i className="flag f-nn on">NN</i> <i className="flag f-uq on">UQ</i> clique para ligar e desligar</span>
         <span>nome? = aceita NULL</span>
         <span><b className="pink">●</b> arraste para relacionar</span>
         <span>clique no nome ou tipo para editar</span>
