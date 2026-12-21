@@ -52,6 +52,10 @@ function safeJson(text) {
 export const api = {
   config: () => request('GET', '/api/config'),
   // Link só leitura. A leitura pública vai sem token: um token vencido não pode atrapalhar quem só quer ler.
+  versions: (id) => request('GET', `/api/projects/${id}/versions`),
+  version: (id, vid) => request('GET', `/api/projects/${id}/versions/${vid}`),
+  saveVersion: (id, label) => request('POST', `/api/projects/${id}/versions`, { label }),
+  restoreVersion: (id, vid, version) => request('POST', `/api/projects/${id}/versions/${vid}/restore`, { version }),
   share: (id) => request('GET', `/api/projects/${id}/share`),
   enableShare: (id) => request('POST', `/api/projects/${id}/share`),
   disableShare: (id) => request('DELETE', `/api/projects/${id}/share`),

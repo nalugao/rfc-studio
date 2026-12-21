@@ -38,3 +38,5 @@ app:
   registration-enabled: ${APP_REGISTRATION_ENABLED:true}
   max-project-bytes: ${APP_MAX_PROJECT_BYTES:2000000}
   cors-origins: ${APP_CORS_ORIGINS:}
+  # Uma versão automática no máximo a cada intervalo de edição (histórico do projeto).
+  version-interval: ${APP_VERSION_INTERVAL:10m}

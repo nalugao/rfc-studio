@@ -518,3 +518,14 @@ pre.code { white-space: pre; overflow: auto; max-height: 60vh; font-size: 12px; 
 .pub-main { flex: 1; padding: 24px 16px 40px; }
 .pub-foot { text-align: center; margin-top: 20px; color: var(--soft); }
 @media print { .pub .top, .pub-foot { display: none !important; } .pub-main { padding: 0 !important; } }
+.hist-new { flex-wrap: nowrap; margin-bottom: 12px; }
+.hist-new input { flex: 1; }
+.hist { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); max-height: 52vh; overflow: auto; }
+.hist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.hist li:first-child { border-top: 0; }
+.hist li > div { display: flex; flex-direction: column; gap: 2px; }
+.hist b.auto { font-weight: 500; color: var(--soft); }
+.hist-bar { position: sticky; top: -22px; background: var(--panel); padding: 6px 0 10px; z-index: 2; flex-wrap: wrap; gap: 8px; }
+.hist-prev .paper { font-size: 14px; }
+.hist-confirm { position: sticky; bottom: -22px; background: var(--card); border: 1.5px solid var(--pink); border-radius: 10px; padding: 12px 14px; margin-top: 12px; z-index: 3; }
+.modal.wide { width: min(1000px, 100%); }

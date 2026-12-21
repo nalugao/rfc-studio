@@ -3,17 +3,20 @@ import { useEffect, useRef } from 'react'
 /** Janela modal acessível: Esc e clique fora fecham, foco vai para dentro. */
 export function Modal({ title, onClose, children, wide }) {
   const box = useRef(null)
+  // onClose costuma ser uma função nova a cada render: guardada numa ref, o foco não pula quando a tela redesenha.
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     const prev = document.activeElement
     const first = box.current?.querySelector('input[type=radio]:checked, textarea, input, select, .btn.pri')
     first?.focus()
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
       prev?.focus?.()
     }
-  }, [onClose])
+  }, [])
   return (
     <div className="mback" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title} ref={box}>

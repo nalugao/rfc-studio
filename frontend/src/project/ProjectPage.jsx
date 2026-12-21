@@ -15,6 +15,7 @@ import { FlowsTab } from './flows/FlowsTab.jsx'
 import { ErrorsTab } from './ErrorsTab.jsx'
 import { DocumentTab } from './DocumentTab.jsx'
 import { ShareDialog } from './ShareDialog.jsx'
+import { HistoryDialog } from './HistoryDialog.jsx'
 
 export const TABS = [
   ['contexto', 'Contexto'],
@@ -41,6 +42,7 @@ function ProjectEditor({ id, tab }) {
   const { project, status, save, edit, undo } = editor
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [history, setHistory] = useState(false)
   const [slot, setSlot] = useState(null)
 
   useEffect(() => setSlot(document.getElementById('save-slot')), [])
@@ -102,6 +104,7 @@ function ProjectEditor({ id, tab }) {
           </select>
         </label>
         <div className="pacts">
+          <button className="btn sm" onClick={() => setHistory(true)}>Histórico</button>
           <button className="btn sm" onClick={() => setSharing(true)}>Compartilhar</button>
           <button className="btn sm" onClick={() => ws.duplicateProject(id).then((p) => { navigate(`/p/${p.id}`); toast('Projeto duplicado') }).catch((e) => toast(e.message))}>Duplicar</button>
           <button className="btn sm" onClick={() => downloadText(slugify(project.name) + '.json', JSON.stringify({ name: project.name, content: c }, null, 2), 'application/json')}>Exportar JSON</button>
@@ -122,6 +125,7 @@ function ProjectEditor({ id, tab }) {
       {tab === 'fluxos' && <FlowsTab {...ctx} />}
       {tab === 'erros' && <ErrorsTab {...ctx} />}
       {tab === 'documento' && <DocumentTab {...ctx} pending={pending} />}
+      {history && <HistoryDialog project={project} editor={editor} toast={toast} undoHint="Para voltar, restaure a versão “Antes de restaurar”." onClose={() => setHistory(false)} />}
       {sharing && <ShareDialog projectId={id} toast={toast} onClose={() => setSharing(false)} />}
       {confirmDelete && (
         <ConfirmModal

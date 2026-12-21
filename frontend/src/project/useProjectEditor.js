@@ -151,5 +151,18 @@ export function useProjectEditor(id, onSaved) {
     }
   }, [doSave])
 
-  return { project, status, save, edit, undo, reloadFromServer, overwrite, canUndo: () => past.current.length > 0 }
+  /** Grava agora o que estiver pendente. Devolve false se não deu (erro ou conflito). */
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    for (let i = 0; i < 50 && (dirty.current || inFlight.current); i++) {
+      if (inFlight.current) await new Promise((r) => setTimeout(r, 100))
+      else {
+        await doSave()
+        if (dirty.current) return false
+      }
+    }
+    return !dirty.current && !inFlight.current
+  }, [doSave])
+
+  return { project, status, save, edit, undo, reloadFromServer, overwrite, flush, currentVersion: () => version.current, canUndo: () => past.current.length > 0 }
 }

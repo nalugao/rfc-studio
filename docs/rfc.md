@@ -63,6 +63,10 @@ Login com e-mail e senha (BCrypt) e token JWT assinado com HS256, sem sessão no
 | POST | `/api/projects/{id}/share` | Liga o link (se já estiver ligado, devolve o mesmo) | — | 200 com token; 404 `RS000201` |
 | DELETE | `/api/projects/{id}/share` | Desliga o link; o token antigo para de funcionar | — | 204; 404 `RS000201` |
 | GET | `/api/public/projects/{token}` | RFC compartilhada, **sem login** (nome, data e conteúdo; sem ids) | — | 200; 404 `RS000204` |
+| GET | `/api/projects/{id}/versions` | Histórico (sem o conteúdo), mais recente primeiro | — | 200; 404 `RS000201` |
+| GET | `/api/projects/{id}/versions/{versionId}` | Uma versão com o conteúdo | — | 200; 404 `RS000201`, `RS000205` |
+| POST | `/api/projects/{id}/versions` | Salva uma versão nomeada do estado atual | label (opcional) | 201; 404 `RS000201` |
+| POST | `/api/projects/{id}/versions/{versionId}/restore` | Restaura; o estado atual vira a versão "Antes de restaurar" | version | 200 com o projeto; 404 `RS000201`, `RS000205`; 409 `RS000202` |
 | GET | `/api/templates` | Lista os modelos (aberta) | — | 200 |
 | POST | `/api/projects/from-template/{key}` | Cria projeto a partir de um modelo | folderId (opcional) | 201; 404 `RS000301` |
 
@@ -155,6 +159,7 @@ sequenceDiagram
 | `RS000202` | 409 | O projeto foi alterado em outro lugar (com `extra.currentVersion`) |
 | `RS000203` | 413 | O projeto passou do tamanho máximo |
 | `RS000204` | 404 | Link inexistente ou desligado |
+| `RS000205` | 404 | Versão inexistente |
 | `RS000301` | 404 | Modelo inexistente |
 | `RS000999` | 500 | Erro inesperado |
 

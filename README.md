@@ -18,7 +18,7 @@ Projetos ficam organizados em **pastas**. Cada projeto tem seis abas, na ordem d
 | **Endpoints** | Método, caminho, responsabilidade, entrada e cada saída possível (status + erro do catálogo + quando). Cada rota diz quais tabelas lê e grava. Exporta **OpenAPI 3** (validado), com os erros do catálogo como exemplos. |
 | **Fluxos** | Diagramas de sequência: participantes, chamadas, respostas, notas e blocos `opt`/`alt`/`loop`, com explicação passo a passo. |
 | **Erros** | Catálogo de erros com códigos automáticos, formato da resposta e onde cada erro é usado. |
-| **Documento RFC** | A RFC completa montada a partir das abas, uma lista de pendências antes do código e exportação em Markdown (com os diagramas em Mermaid, que o GitHub renderiza) e em **PDF**. **Compartilhar por link** só leitura, sem conta, que dá para desligar a qualquer momento. |
+| **Documento RFC** | A RFC completa montada a partir das abas, uma lista de pendências antes do código e exportação em Markdown (com os diagramas em Mermaid, que o GitHub renderiza) e em **PDF**. **Compartilhar por link** só leitura, sem conta, que dá para desligar a qualquer momento. **Histórico de versões**: automáticas a cada sessão de edição e nomeadas, com ver e restaurar. |
 
 Tudo salva sozinho. Se o mesmo projeto for alterado em outra aba ou dispositivo, o app avisa em vez de sobrescrever (trava otimista com número de versão). `Ctrl+Z` desfaz.
 

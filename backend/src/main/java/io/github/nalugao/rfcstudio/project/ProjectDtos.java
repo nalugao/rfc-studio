@@ -34,6 +34,18 @@ public final class ProjectDtos {
     public record FromTemplateRequest(UUID folderId) {
     }
 
+    public record VersionSummaryDto(UUID id, String name, String label, boolean auto, Instant createdAt) {
+    }
+
+    public record VersionDto(UUID id, String name, String label, boolean auto, Instant createdAt, JsonNode content) {
+    }
+
+    public record SaveVersionRequest(@Size(max = 120) String label) {
+    }
+
+    public record RestoreRequest(@NotNull Long version) {
+    }
+
     public record ProjectSummaryDto(UUID id, String name, UUID folderId, Long version, Instant updatedAt) {
     }
 
