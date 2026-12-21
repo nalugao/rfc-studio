@@ -62,3 +62,27 @@ describe('zip', () => {
     expect([...z.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04])
   })
 })
+
+import { checks } from '../checks.js'
+import { nextOp, pruneTableRefs, tablesText, usesOfTable } from '../usage.js'
+describe('endpoints ↔ tabelas', () => {
+  const c = () => normContent({
+    schema: { tables: [{ id: 'a', name: 'room', cols: [{ id: 'a1', name: 'id', type: 'INT', pk: true }] }, { id: 'b', name: 'booking', cols: [{ id: 'b1', name: 'id', type: 'INT', pk: true }] }] },
+    endpoints: [{ id: 'e1', method: 'POST', path: '/bookings', does: 'x', outs: [{ status: '201' }], tables: [{ t: 'a', op: 'r' }, { t: 'b', op: 'rw' }] }, { id: 'e2', method: 'GET', path: '/x', does: 'y', outs: [{ status: '200' }] }],
+  })
+  it('ciclo e texto', () => {
+    expect([nextOp(''), nextOp('r'), nextOp('w'), nextOp('rw')]).toEqual(['r', 'w', 'rw', ''])
+    expect(tablesText(c(), c().endpoints[0])).toBe('Lê: room, booking · Grava: booking')
+    expect(usesOfTable(c(), 'b')).toHaveLength(1)
+  })
+  it('pendência de tabela sem rota só depois de começar a ligar', () => {
+    const x = c()
+    expect(checks(x).some((p) => p.msg.includes('não é usada'))).toBe(false)
+    x.endpoints[0].tables = [{ t: 'a', op: 'r' }]
+    expect(checks(x).some((p) => p.msg === 'Tabela booking não é usada por nenhuma rota')).toBe(true)
+    x.endpoints[1].tables = [] ; x.schema.tables = x.schema.tables.filter((t) => t.id !== 'a')
+    expect(checks(x).some((p) => p.msg.includes('não existe mais'))).toBe(true)
+    pruneTableRefs(x)
+    expect(x.endpoints[0].tables).toEqual([])
+  })
+})

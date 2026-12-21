@@ -90,6 +90,7 @@ export function normContent(d = {}) {
       does: str(e.does),
       auth: e.auth === 'open' ? 'open' : 'token',
       input: str(e.input),
+      tables: arr(e.tables).filter((x) => x && x.t && ['r', 'w', 'rw'].includes(x.op)).map((x) => ({ t: String(x.t), op: x.op })),
       outs: arr(e.outs).map((o) => ({ id: str(o.id) || nid('o'), status: str(o.status), err: str(o.err), when: str(o.when) })),
     })),
     errPrefix: str(d.errPrefix, 'ERR'),

@@ -7,8 +7,14 @@ import { AutoTextarea, Field, TextInput, downloadText } from '../components/fiel
 import { genOpenApi } from '../lib/gen/openapi.js'
 import { slugify } from '../lib/ids.js'
 import { byId, moveUp, removeById } from './listOps.js'
+import { OPS, nextOp, opOf } from '../lib/usage.js'
 
 const METHOD_ORDER = { GET: 0, POST: 1, PUT: 2, PATCH: 3, DELETE: 4 }
+
+function setOp(ep, tid, op) {
+  ep.tables = ep.tables.filter((x) => x.t !== tid)
+  if (op) ep.tables.push({ t: tid, op })
+}
 
 export function EndpointsTab({ project, content, edit, toast, undoAction, goTab }) {
   const [open, setOpen] = useState(() => new Set())
@@ -38,7 +44,7 @@ export function EndpointsTab({ project, content, edit, toast, undoAction, goTab 
   }
 
   function addEndpoint() {
-    const ep = { id: nid('e'), method: 'GET', path: '/', does: '', auth: 'token', input: '', outs: [{ id: nid('o'), status: '200', err: '', when: '' }] }
+    const ep = { id: nid('e'), method: 'GET', path: '/', does: '', auth: 'token', input: '', tables: [], outs: [{ id: nid('o'), status: '200', err: '', when: '' }] }
     edit((c) => c.endpoints.push(ep))
     setOpen((s) => new Set(s).add(ep.id))
     setFilter('')
@@ -99,6 +105,21 @@ export function EndpointsTab({ project, content, edit, toast, undoAction, goTab 
                 <Field label="Responsabilidade — o que faz"><AutoTextarea value={e.does} onChange={(v) => setEp(e.id, 'does', v)} minRows={2} placeholder="Ex.: Reserva uma sala; nunca deixa duas reservas se sobreporem." /></Field>
                 <Field label="Entrada — campos que importam"><AutoTextarea value={e.input} onChange={(v) => setEp(e.id, 'input', v)} minRows={2} placeholder="Ex.: room_key, starts_at, ends_at" /></Field>
                 <div>
+                  <div className="sech">Tabelas — o que a rota lê e grava</div>
+                  {content.schema.tables.length ? (
+                    <div className="tuse" role="group" aria-label="Tabelas usadas pela rota">
+                      {content.schema.tables.map((t) => {
+                        const op = opOf(e, t.id)
+                        return (
+                          <button key={t.id} className={'tchip' + (op ? ' t-' + op : '')} aria-label={`${t.name}: ${op ? OPS[op] : 'não usa'} (clique para mudar)`} title="Clique para alternar: não usa → lê → grava → lê e grava" onClick={() => edit((c) => setOp(byId(c.endpoints, e.id), t.id, nextOp(op)))}>
+                            <span>{t.name}</span>{op && <b>{OPS[op]}</b>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : <p className="hint2">Modele as tabelas na aba Banco de dados para ligá-las às rotas.</p>}
+                </div>
+                <div>
                   <div className="sech">Saídas — status e quando</div>
                   <div className="outs">
                     <div className="outh"><span>Status</span><span>Erro do catálogo</span><span>Quando</span><span /></div>
@@ -137,7 +158,6 @@ export function EndpointsTab({ project, content, edit, toast, undoAction, goTab 
         <div className="empty">
           <h3>Nenhum endpoint ainda</h3>
           <p>Liste as rotas que o serviço expõe: método, caminho e o que cada uma faz.</p>
-          <button className="btn sm" disabled={!content.endpoints.length} title="OpenAPI 3 com rotas, saídas e códigos do catálogo de erros" onClick={() => downloadText(`${slugify(project.name) || 'api'}-openapi.yaml`, genOpenApi(project.name, content), 'application/yaml')}>Baixar OpenAPI</button>
           <button className="btn pri" onClick={addEndpoint}>+ Endpoint</button>
         </div>
       ))}

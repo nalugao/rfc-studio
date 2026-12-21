@@ -15,10 +15,10 @@ Projetos ficam organizados em **pastas**. Cada projeto tem seis abas, na ordem d
 |---|---|
 | **Contexto** | Problema, garantias (e o que acontece se falharem), fora do escopo, solução macro, alternativas descartadas e principal desafio. |
 | **Banco de dados** | Canvas com tabelas arrastáveis, zoom, edição de nome e tipo direto no card, relacionamentos 1:1, 1:N, N:1 e N:N (com tabela intermediária automática), chaves compostas (PK, FK e UNIQUE de várias colunas, com aviso e correção de FK incompleta), índices, notação pé de galinha, SQL para PostgreSQL/MySQL/SQLite, importação de `CREATE TABLE` e exportação em Mermaid. Aba **Código**: migração Flyway (`V1__init.sql`) e entidades JPA + repositories para Spring Boot (`@EmbeddedId` para PK composta, opção com Lombok), em .zip. |
-| **Endpoints** | Método, caminho, responsabilidade, entrada e cada saída possível (status + erro do catálogo + quando). Exporta **OpenAPI 3** (validado), com os erros do catálogo como exemplos. |
+| **Endpoints** | Método, caminho, responsabilidade, entrada e cada saída possível (status + erro do catálogo + quando). Cada rota diz quais tabelas lê e grava. Exporta **OpenAPI 3** (validado), com os erros do catálogo como exemplos. |
 | **Fluxos** | Diagramas de sequência: participantes, chamadas, respostas, notas e blocos `opt`/`alt`/`loop`, com explicação passo a passo. |
 | **Erros** | Catálogo de erros com códigos automáticos, formato da resposta e onde cada erro é usado. |
-| **Documento RFC** | A RFC completa montada a partir das abas, uma lista de pendências antes do código e exportação em Markdown (com os diagramas em Mermaid, que o GitHub renderiza) e em **PDF**. |
+| **Documento RFC** | A RFC completa montada a partir das abas, uma lista de pendências antes do código e exportação em Markdown (com os diagramas em Mermaid, que o GitHub renderiza) e em **PDF**. **Compartilhar por link** só leitura, sem conta, que dá para desligar a qualquer momento. |
 
 Tudo salva sozinho. Se o mesmo projeto for alterado em outra aba ou dispositivo, o app avisa em vez de sobrescrever (trava otimista com número de versão). `Ctrl+Z` desfaz.
 

@@ -17,6 +17,7 @@ public enum ApiErrorCode {
     PROJECT_NOT_FOUND("RS000201", HttpStatus.NOT_FOUND, "Projeto inexistente"),
     VERSION_CONFLICT("RS000202", HttpStatus.CONFLICT, "O projeto foi alterado em outro lugar"),
     PROJECT_TOO_LARGE("RS000203", HttpStatus.PAYLOAD_TOO_LARGE, "O projeto passou do tamanho máximo"),
+    SHARE_NOT_FOUND("RS000204", HttpStatus.NOT_FOUND, "Link inexistente ou desligado"),
     TEMPLATE_NOT_FOUND("RS000301", HttpStatus.NOT_FOUND, "Modelo inexistente"),
     UNEXPECTED("RS000999", HttpStatus.INTERNAL_SERVER_ERROR, "Erro inesperado");
 

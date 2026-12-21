@@ -20,9 +20,9 @@ export class ApiError extends Error {
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = (fn) => (onUnauthorized = fn)
 
-async function request(method, path, body) {
+async function request(method, path, body, { anonymous = false } = {}) {
   const headers = { Accept: 'application/json' }
-  const token = tokenStore.get()
+  const token = anonymous ? null : tokenStore.get()
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let res
@@ -51,6 +51,11 @@ function safeJson(text) {
 
 export const api = {
   config: () => request('GET', '/api/config'),
+  // Link só leitura. A leitura pública vai sem token: um token vencido não pode atrapalhar quem só quer ler.
+  share: (id) => request('GET', `/api/projects/${id}/share`),
+  enableShare: (id) => request('POST', `/api/projects/${id}/share`),
+  disableShare: (id) => request('DELETE', `/api/projects/${id}/share`),
+  publicProject: (token) => request('GET', `/api/public/projects/${encodeURIComponent(token)}`, undefined, { anonymous: true }),
   register: (b) => request('POST', '/api/auth/register', b),
   login: (b) => request('POST', '/api/auth/login', b),
   me: () => request('GET', '/api/auth/me'),

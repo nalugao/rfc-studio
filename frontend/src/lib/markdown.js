@@ -1,6 +1,7 @@
 import { fmtDate, lines } from './ids.js'
 import { KIND } from './model.js'
 import { DIALECTS, genMermaid, genSQL, relations } from './schema.js'
+import { tablesText } from './usage.js'
 import { seqMermaid } from './sequence.js'
 import { errorById } from './errors.js'
 
@@ -36,7 +37,7 @@ export function toMarkdown(name, content) {
   if (content.endpoints.length) {
     L.push('| Método | Caminho | O que faz | Entrada | Saídas (status e quando) |', '|---|---|---|---|---|')
     content.endpoints.forEach((e) =>
-      L.push(`| ${e.method} | \`${cell(e.path)}\` | ${cell(e.does)}${e.auth === 'open' ? ' (aberta, sem token)' : ''} | ${cell(e.input) || '—'} | ${cell(e.outs.map((o) => outText(content, o)).join('; ')) || '—'} |`),
+      L.push(`| ${e.method} | \`${cell(e.path)}\` | ${cell(e.does)}${e.auth === 'open' ? ' (aberta, sem token)' : ''}${tablesText(content, e) ? ' — ' + cell(tablesText(content, e)) : ''} | ${cell(e.input) || '—'} | ${cell(e.outs.map((o) => outText(content, o)).join('; ')) || '—'} |`),
     )
     L.push('')
   }

@@ -8,6 +8,7 @@ import { AuthPage } from './pages/AuthPage.jsx'
 import { HomePage } from './pages/HomePage.jsx'
 import { ProjectPage } from './project/ProjectPage.jsx'
 import { ThemeSelect } from './components/ThemeSelect.jsx'
+import { PublicPage } from './pages/PublicPage.jsx'
 
 export function App() {
   return (
@@ -16,6 +17,7 @@ export function App() {
         <Routes>
           <Route path="/entrar" element={<AuthPage mode="login" />} />
           <Route path="/cadastro" element={<AuthPage mode="register" />} />
+          <Route path="/r/:token" element={<PublicPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />

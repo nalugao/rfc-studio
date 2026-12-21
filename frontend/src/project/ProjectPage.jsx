@@ -14,6 +14,7 @@ import { EndpointsTab } from './EndpointsTab.jsx'
 import { FlowsTab } from './flows/FlowsTab.jsx'
 import { ErrorsTab } from './ErrorsTab.jsx'
 import { DocumentTab } from './DocumentTab.jsx'
+import { ShareDialog } from './ShareDialog.jsx'
 
 export const TABS = [
   ['contexto', 'Contexto'],
@@ -39,6 +40,7 @@ function ProjectEditor({ id, tab }) {
   const editor = useProjectEditor(id, ws.upsertProject)
   const { project, status, save, edit, undo } = editor
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [slot, setSlot] = useState(null)
 
   useEffect(() => setSlot(document.getElementById('save-slot')), [])
@@ -100,6 +102,7 @@ function ProjectEditor({ id, tab }) {
           </select>
         </label>
         <div className="pacts">
+          <button className="btn sm" onClick={() => setSharing(true)}>Compartilhar</button>
           <button className="btn sm" onClick={() => ws.duplicateProject(id).then((p) => { navigate(`/p/${p.id}`); toast('Projeto duplicado') }).catch((e) => toast(e.message))}>Duplicar</button>
           <button className="btn sm" onClick={() => downloadText(slugify(project.name) + '.json', JSON.stringify({ name: project.name, content: c }, null, 2), 'application/json')}>Exportar JSON</button>
           <button className="btn sm danger-t" onClick={() => setConfirmDelete(true)}>Excluir</button>
@@ -119,6 +122,7 @@ function ProjectEditor({ id, tab }) {
       {tab === 'fluxos' && <FlowsTab {...ctx} />}
       {tab === 'erros' && <ErrorsTab {...ctx} />}
       {tab === 'documento' && <DocumentTab {...ctx} pending={pending} />}
+      {sharing && <ShareDialog projectId={id} toast={toast} onClose={() => setSharing(false)} />}
       {confirmDelete && (
         <ConfirmModal
           title="Excluir projeto"

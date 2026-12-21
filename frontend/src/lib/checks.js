@@ -20,6 +20,12 @@ export function checks(content) {
     if (issue) add('banco', issue.msg, issue.fixable ? { tid: rel.t.id, cid: rel.c.id } : null)
   }
   if (!content.endpoints.length) add('endpoints', 'Liste os endpoints')
+  // Só cobra o vínculo tabela ↔ rota depois que o projeto começou a usá-lo
+  if (content.endpoints.some((e) => e.tables.length)) {
+    const ids = new Set(content.schema.tables.map((t) => t.id))
+    for (const t of content.schema.tables) if (!t.jn && !content.endpoints.some((e) => e.tables.some((x) => x.t === t.id))) add('endpoints', `Tabela ${t.name} não é usada por nenhuma rota`)
+    for (const e of content.endpoints) if (e.tables.some((x) => !ids.has(x.t))) add('endpoints', `${e.method} ${e.path}: aponta para uma tabela que não existe mais`)
+  }
   for (const e of content.endpoints) {
     const id = `${e.method} ${e.path}`
     if (!e.does.trim()) add('endpoints', `${id}: falta a responsabilidade`)

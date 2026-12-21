@@ -6,6 +6,7 @@ import { Canvas } from './Canvas.jsx'
 import { TablePanel } from './TablePanel.jsx'
 import { RelationDialog } from './RelationDialog.jsx'
 import { CodePane } from './CodePane.jsx'
+import { pruneTableRefs } from '../../lib/usage.js'
 
 const zoomKey = (id) => `rfcstudio:zoom:${id}`
 const KW = /\b(CREATE|TABLE|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|DEFAULT|CONSTRAINT|ALTER|ADD|ON|DELETE|CASCADE|SET|INDEX|GENERATED|BY|AS|IDENTITY|AUTO_INCREMENT|AUTOINCREMENT|ENGINE|CHARSET|RESTRICT|NO|ACTION)\b/
@@ -44,6 +45,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
         edit((c) => {
           c.schema.tables = c.schema.tables.filter((t) => t.id !== sel)
           clearRefs(c.schema, (r) => r.t === sel)
+          pruneTableRefs(c)
         })
         setSel(null)
         toast('Tabela excluída', undoAction)
@@ -104,6 +106,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
     edit((c) => {
       c.schema.tables = tables
       autoLayout(c.schema, 1200)
+      pruneTableRefs(c)
     })
     setSel(null)
     toast(`${tables.length} tabela${tables.length === 1 ? '' : 's'} importada${tables.length === 1 ? '' : 's'}`, undoAction)
@@ -144,7 +147,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
           ))}
         </div>
         <section className="pane">
-          {aside === 'tbl' && <TablePanel schema={schema} sel={sel} edit={edit} onSelect={setSel} onOpenRelation={openRelation} onGoto={setSel} toast={toast} undoAction={undoAction} />}
+          {aside === 'tbl' && <TablePanel schema={schema} endpoints={content.endpoints} goTab={goTab} sel={sel} edit={edit} onSelect={setSel} onOpenRelation={openRelation} onGoto={setSel} toast={toast} undoAction={undoAction} />}
           {aside === 'sql' && (
             <>
               <div className="seg" role="group" aria-label="Dialeto">

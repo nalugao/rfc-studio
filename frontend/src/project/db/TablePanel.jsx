@@ -1,10 +1,11 @@
 import { clearRefs, dropRelation, findTable, newColumn, pruneKeys, relations } from '../../lib/schema.js'
 import { KeysSection } from './KeysSection.jsx'
+import { OPS, opOf, pruneTableRefs } from '../../lib/usage.js'
 import { nid } from '../../lib/ids.js'
 import { byId, moveUp, removeById } from '../listOps.js'
 
 /** Painel lateral da tabela selecionada: nome, relacionamentos e colunas com todas as opções. */
-export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto, toast, undoAction }) {
+export function TablePanel({ schema, endpoints = [], goTab, sel, edit, onSelect, onOpenRelation, onGoto, toast, undoAction }) {
   const t = findTable(schema, sel)
   if (!t)
     return (
@@ -55,6 +56,7 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
     edit((c) => {
       removeById(c.schema.tables, t.id)
       clearRefs(c.schema, (r) => r.t === t.id)
+      pruneTableRefs(c)
     })
     onSelect(null)
     toast('Tabela excluída', undoAction)
@@ -101,6 +103,20 @@ export function TablePanel({ schema, sel, edit, onSelect, onOpenRelation, onGoto
         )}
         {!outs.length && !ins.length && <p className="small">Nenhum relacionamento ainda.</p>}
         <button className="btn pri sm" onClick={() => onOpenRelation({ b: t.id })}>+ Nova relação</button>
+      </div>
+
+      <div className="rel">
+        <h3>Usada por</h3>
+        {endpoints.some((e) => opOf(e, t.id)) ? (
+          <ul>
+            {endpoints.filter((e) => opOf(e, t.id)).map((e) => (
+              <li key={e.id}>
+                <span className="badge">{OPS[opOf(e, t.id)]}</span>
+                <button className="lnk" onClick={() => goTab?.('endpoints')}><code>{e.method} {e.path}</code></button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="small">Nenhuma rota ligada a esta tabela. Ligue na aba Endpoints, em cada rota.</p>}
       </div>
 
       <KeysSection key={t.id} t={t} upd={upd} toast={toast} undoAction={undoAction} />
