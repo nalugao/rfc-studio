@@ -5,6 +5,7 @@ import { copyText } from '../../components/fields.jsx'
 import { Canvas } from './Canvas.jsx'
 import { TablePanel } from './TablePanel.jsx'
 import { RelationDialog } from './RelationDialog.jsx'
+import { CodePane } from './CodePane.jsx'
 
 const zoomKey = (id) => `rfcstudio:zoom:${id}`
 const KW = /\b(CREATE|TABLE|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|DEFAULT|CONSTRAINT|ALTER|ADD|ON|DELETE|CASCADE|SET|INDEX|GENERATED|BY|AS|IDENTITY|AUTO_INCREMENT|AUTOINCREMENT|ENGINE|CHARSET|RESTRICT|NO|ACTION)\b/
@@ -19,7 +20,7 @@ function SqlHighlight({ sql }) {
   ))
 }
 
-export function DatabaseTab({ project, content, edit, toast, undoAction }) {
+export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }) {
   const schema = content.schema
   const [sel, setSel] = useState(null)
   const [aside, setAside] = useState('tbl')
@@ -138,7 +139,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
       />
       <aside className="sp">
         <div className="stabs" role="tablist">
-          {[['tbl', 'Tabela'], ['sql', 'SQL'], ['io', 'Importar']].map(([k, l]) => (
+          {[['tbl', 'Tabela'], ['sql', 'SQL'], ['code', 'Código'], ['io', 'Importar']].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={aside === k} onClick={() => setAside(k)}>{l}</button>
           ))}
         </div>
@@ -159,6 +160,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction }) {
               <pre><SqlHighlight sql={sql} /></pre>
             </>
           )}
+          {aside === 'code' && <CodePane project={project} content={content} toast={toast} goTab={goTab} />}
           {aside === 'io' && (
             <>
               <p className="small">Cole um script com <code>CREATE TABLE</code> (PostgreSQL, MySQL ou SQLite). A importação substitui as tabelas deste projeto — dá para desfazer.</p>

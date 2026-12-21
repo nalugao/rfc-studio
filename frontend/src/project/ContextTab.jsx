@@ -1,5 +1,5 @@
 import { nid } from '../lib/ids.js'
-import { STATUSES } from '../lib/model.js'
+import { STACKS, STATUSES } from '../lib/model.js'
 import { AutoTextarea, Field, ItemButtons, TextInput } from '../components/fields.jsx'
 import { byId, moveUp, removeById } from './listOps.js'
 
@@ -31,6 +31,12 @@ export function ContextTab({ content, edit, toast, undoAction }) {
           <Field label="Status">
             <select value={r.status} onChange={(e) => set('status', e.target.value)}>
               {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </Field>
+          <Field label="Stack" hint="Opcional. Define o código que a aba Banco de dados oferece para exportar.">
+            <select value={STACKS.includes(r.stack) || !r.stack ? r.stack : 'Outra'} onChange={(e) => set('stack', e.target.value)}>
+              <option value="">Ainda não definida</option>
+              {STACKS.map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
         </div>

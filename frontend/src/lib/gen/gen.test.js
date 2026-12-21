@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { normContent } from '../model.js'
+import { applyRelation, newColumn } from '../schema.js'
+import { genOpenApi, openapiPath } from './openapi.js'
+import { genSpring, javaType } from './spring.js'
+import { crc32, makeZip } from '../zip.js'
+
+const content = () => normContent({
+  rfc: { version: '1.2', problem: 'Reservar salas.' },
+  authNote: 'Toda rota com token responde RSV000001 quando ele falta.',
+  errFormat: '{\n  "code": "RSV000000",\n  "message": "texto",\n  "details": []\n}',
+  errors: [{ id: 'x1', code: 'RSV000001', http: '401', title: 'Token ausente' }, { id: 'x2', code: 'RSV000002', http: '404', title: 'Sala não encontrada' }, { id: 'x3', code: 'RSV000003', http: '404', title: 'Reserva não encontrada' }],
+  endpoints: [
+    { id: 'e1', method: 'GET', path: '/rooms/:id', does: 'Busca uma sala', auth: 'token', outs: [{ status: '200', when: 'achou' }, { status: '404', err: 'x2' }, { status: '404', err: 'x3' }] },
+    { id: 'e2', method: 'POST', path: '/login', does: 'Entra', auth: 'open', input: 'email e senha', outs: [{ status: '200' }] },
+  ],
+})
+
+describe('OpenAPI', () => {
+  it('converte caminhos com :param', () => expect(openapiPath('/rooms/:id/bookings/{bid}')).toEqual({ path: '/rooms/{id}/bookings/{bid}', params: ['id', 'bid'] }))
+  it('gera rotas, erros do catálogo e segurança', () => {
+    const y = genOpenApi('Reservas', content())
+    expect(y).toContain('openapi: "3.0.3"')
+    expect(y).toContain('"/rooms/{id}":')
+    expect(y).toContain('RSV000002:')
+    expect(y).toContain('RSV000003:')
+    expect(y).toContain('"401":') // regra geral entra nas rotas com token
+    expect(y).toContain('bearerAuth:')
+    expect(y).toMatch(/post:\n(?:.*\n)*?\s+security: \[\]/)
+    expect(y).toContain('details:') // formato de erro do projeto
+  })
+})
+
+describe('Spring', () => {
+  it('mapeia tipos', () => {
+    expect(javaType('BIGSERIAL')).toBe('Long')
+    expect(javaType('VARCHAR(100)')).toBe('String')
+    expect(javaType('NUMERIC(15,2)')).toBe('BigDecimal')
+    expect(javaType('TIMESTAMPTZ')).toBe('OffsetDateTime')
+  })
+  it('PK composta vira @EmbeddedId e FK composta vira @JoinColumns', () => {
+    const item = { id: 't1', name: 'order_item', x: 0, y: 0, keys: [], cols: [newColumn('order_id', 'BIGINT', { pk: true, nn: true }), newColumn('line_no', 'INT', { pk: true, nn: true })] }
+    const ship = { id: 't2', name: 'shipments', x: 0, y: 0, keys: [], cols: [newColumn('id', 'BIGSERIAL', { pk: true, nn: true, ai: true }), newColumn('note', 'VARCHAR(80)')] }
+    const s = { dialect: 'pg', fkIdx: true, tables: [item, ship] }
+    applyRelation(s, { mode: 'new', a: 't1', b: 't2', type: '1N', req: true, del: 'NO ACTION' })
+    const files = genSpring(s, { pkg: 'com.x' })
+    const byName = (n) => files.find((f) => f.path.endsWith('/' + n)).text
+    expect(files.map((f) => f.path.split('/').pop())).toEqual(['OrderItem.java', 'OrderItemId.java', 'OrderItemRepository.java', 'Shipment.java', 'ShipmentRepository.java'])
+    expect(byName('OrderItem.java')).toContain('@EmbeddedId')
+    expect(byName('OrderItemId.java')).toContain('implements Serializable')
+    expect(byName('OrderItemRepository.java')).toContain('JpaRepository<OrderItem, OrderItemId>')
+    expect(byName('Shipment.java')).toContain('@JoinColumns({')
+    expect(byName('Shipment.java')).toContain('@GeneratedValue(strategy = GenerationType.IDENTITY)')
+    expect(byName('Shipment.java')).toContain('@Column(name = "note", length = 80)')
+  })
+})
+
+describe('zip', () => {
+  it('crc32 conhecido e assinaturas', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
+    const z = makeZip([{ path: 'a.txt', text: 'oi' }])
+    expect([...z.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04])
+  })
+})

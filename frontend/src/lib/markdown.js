@@ -21,7 +21,7 @@ export function toMarkdown(name, content) {
   const r = content.rfc
   const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/\n+/g, '<br>')
   const L = []
-  L.push(`# RFC — ${name}`, '', `**Time:** ${r.team || '—'} · **Data:** ${fmtDate(r.date) || '—'} · **Versão:** ${r.version || '—'} · **Status:** ${r.status}`, '')
+  L.push(`# RFC — ${name}`, '', `**Time:** ${r.team || '—'} · **Data:** ${fmtDate(r.date) || '—'} · **Versão:** ${r.version || '—'} · **Status:** ${r.status}${r.stack ? ` · **Stack:** ${r.stack}` : ''}`, '')
   L.push('## Contextualização', '', '### Entendendo o problema', '', r.problem.trim() || '—', '')
   if (r.guarantees.length) {
     L.push('O serviço precisa sustentar estas garantias:', '')

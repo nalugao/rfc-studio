@@ -3,6 +3,7 @@ import { nid, today } from './ids.js'
 export const KIND = { feliz: 'Caminho feliz', falha: 'Falha', alt: 'Alternativo' }
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 export const STATUSES = ['Rascunho', 'Em revisão', 'Aprovado', 'Implementado']
+export const STACKS = ['Java / Spring Boot', 'Kotlin / Spring Boot', 'Python / FastAPI', 'Python / Django', 'Node / NestJS', 'Node / Express', 'Go', 'C# / .NET', 'Outra']
 export const DELETE_RULES = ['NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL']
 
 const str = (v, d = '') => (v == null ? d : String(v))
@@ -72,6 +73,7 @@ export function normContent(d = {}) {
       date: str(r.date, today()),
       version: str(r.version, '1.0'),
       status: STATUSES.includes(r.status) ? r.status : 'Rascunho',
+      stack: str(r.stack),
       problem: str(r.problem),
       guarantees: arr(r.guarantees).map((g) => ({ id: str(g.id) || nid('g'), title: str(g.title), desc: str(g.desc), fail: str(g.fail) })),
       outScope: str(r.outScope),

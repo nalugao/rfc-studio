@@ -3,6 +3,7 @@ import { nid } from './ids.js'
 export const TYPES = ['INT', 'BIGINT', 'SMALLINT', 'SERIAL', 'BIGSERIAL', 'UUID', 'CHAR(36)', 'VARCHAR(255)', 'VARCHAR(100)', 'CHAR(11)', 'CHAR(14)', 'TEXT', 'BOOLEAN', 'DATE', 'TIME', 'TIMESTAMP', 'TIMESTAMPTZ', 'NUMERIC(15,2)', 'DECIMAL(10,2)', 'REAL', 'JSONB', 'BYTEA']
 export const DIALECTS = { pg: 'PostgreSQL', my: 'MySQL', lite: 'SQLite' }
 const RESERVED = new Set(['user', 'order', 'group', 'table', 'select', 'from', 'where', 'check', 'default', 'references', 'primary', 'key', 'index', 'desc', 'limit', 'value', 'values', 'column', 'to'])
+export const needsQuote = (n) => !/^[a-z_][a-z0-9_]*$/.test(n || '') || RESERVED.has(n)
 
 /* ---------- geometria do canvas (sem medir o DOM) ---------- */
 export const TABLE_W = 290

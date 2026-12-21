@@ -4,6 +4,7 @@ import { errorById, statusClass } from '../lib/errors.js'
 import { genSQL, relations } from '../lib/schema.js'
 import { byCode, relationText, stripNumber, toMarkdown } from '../lib/markdown.js'
 import { copyText, downloadText } from '../components/fields.jsx'
+import { genOpenApi } from '../lib/gen/openapi.js'
 import { SequenceDiagram } from './flows/SequenceDiagram.jsx'
 
 const Paras = ({ text }) => {
@@ -15,6 +16,16 @@ export function DocumentTab({ project, content: c, pending, toast, goTab }) {
   const r = c.rfc
   const rels = relations(c.schema)
   const md = () => toMarkdown(project.name, c)
+
+  /** PDF pelo diálogo de impressão do navegador: texto selecionável e diagramas nítidos. */
+  function printPdf() {
+    const title = document.title
+    document.title = `RFC - ${project.name}`
+    const restore = () => { document.title = title; window.removeEventListener('afterprint', restore) }
+    window.addEventListener('afterprint', restore)
+    toast('Na janela de impressão, escolha "Salvar como PDF"')
+    setTimeout(() => window.print(), 50)
+  }
 
   return (
     <div className="vwrap">
@@ -33,16 +44,18 @@ export function DocumentTab({ project, content: c, pending, toast, goTab }) {
           <p className="okmsg">Nenhuma pendência — a RFC está completa.</p>
         )}
         <div className="row">
-          <button className="btn pri sm" onClick={async () => toast((await copyText(md())) ? 'Markdown copiado' : 'Não consegui copiar')}>Copiar Markdown</button>
+          <button className="btn pri sm" onClick={printPdf}>Baixar PDF</button>
+          <button className="btn sm" onClick={async () => toast((await copyText(md())) ? 'Markdown copiado' : 'Não consegui copiar')}>Copiar Markdown</button>
           <button className="btn sm" onClick={() => downloadText(`rfc-${slugify(project.name)}.md`, md())}>Baixar .md</button>
           <button className="btn sm" onClick={async () => toast((await copyText(genSQL(c.schema, project.name))) ? 'SQL copiado' : 'Não consegui copiar')}>Copiar SQL</button>
+          {c.endpoints.length > 0 && <button className="btn sm" onClick={() => downloadText(`${slugify(project.name) || 'api'}-openapi.yaml`, genOpenApi(project.name, c), 'application/yaml')}>Baixar OpenAPI</button>}
         </div>
       </div>
 
       <article className="paper">
         <h1>RFC — {project.name}</h1>
         <dl className="meta">
-          {[['Time', r.team], ['Data', fmtDate(r.date)], ['Versão', r.version], ['Status', r.status]].map(([a, b]) => (
+          {[['Time', r.team], ['Data', fmtDate(r.date)], ['Versão', r.version], ['Status', r.status], ...(r.stack ? [['Stack', r.stack]] : [])].map(([a, b]) => (
             <div key={a}><dt>{a}</dt><dd>{b || '—'}</dd></div>
           ))}
         </dl>

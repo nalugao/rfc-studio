@@ -3,12 +3,14 @@ import { nid } from '../lib/ids.js'
 import { METHODS } from '../lib/model.js'
 import { newError, statusClass } from '../lib/errors.js'
 import { newFlow } from '../lib/sequence.js'
-import { AutoTextarea, Field, TextInput } from '../components/fields.jsx'
+import { AutoTextarea, Field, TextInput, downloadText } from '../components/fields.jsx'
+import { genOpenApi } from '../lib/gen/openapi.js'
+import { slugify } from '../lib/ids.js'
 import { byId, moveUp, removeById } from './listOps.js'
 
 const METHOD_ORDER = { GET: 0, POST: 1, PUT: 2, PATCH: 3, DELETE: 4 }
 
-export function EndpointsTab({ content, edit, toast, undoAction, goTab }) {
+export function EndpointsTab({ project, content, edit, toast, undoAction, goTab }) {
   const [open, setOpen] = useState(() => new Set())
   const [filter, setFilter] = useState('')
   const toggle = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -52,6 +54,7 @@ export function EndpointsTab({ content, edit, toast, undoAction, goTab }) {
         <div className="row">
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar rotas" aria-label="Filtrar rotas" className="w200" />
           <button className="btn sm" onClick={() => { edit((c) => c.endpoints.sort((a, b) => a.path.localeCompare(b.path) || METHOD_ORDER[a.method] - METHOD_ORDER[b.method])); toast('Rotas ordenadas por caminho', undoAction) }}>Ordenar</button>
+          <button className="btn sm" disabled={!content.endpoints.length} title="OpenAPI 3 com rotas, saídas e códigos do catálogo de erros" onClick={() => downloadText(`${slugify(project.name) || 'api'}-openapi.yaml`, genOpenApi(project.name, content), 'application/yaml')}>Baixar OpenAPI</button>
           <button className="btn pri" onClick={addEndpoint}>+ Endpoint</button>
         </div>
       </div>
@@ -134,6 +137,7 @@ export function EndpointsTab({ content, edit, toast, undoAction, goTab }) {
         <div className="empty">
           <h3>Nenhum endpoint ainda</h3>
           <p>Liste as rotas que o serviço expõe: método, caminho e o que cada uma faz.</p>
+          <button className="btn sm" disabled={!content.endpoints.length} title="OpenAPI 3 com rotas, saídas e códigos do catálogo de erros" onClick={() => downloadText(`${slugify(project.name) || 'api'}-openapi.yaml`, genOpenApi(project.name, content), 'application/yaml')}>Baixar OpenAPI</button>
           <button className="btn pri" onClick={addEndpoint}>+ Endpoint</button>
         </div>
       ))}

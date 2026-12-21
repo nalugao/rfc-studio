@@ -55,3 +55,14 @@ export function downloadText(filename, text, type = 'text/markdown') {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export function downloadBytes(filename, bytes, type = 'application/octet-stream') {
+  const url = URL.createObjectURL(new Blob([bytes], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
