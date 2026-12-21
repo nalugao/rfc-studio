@@ -27,6 +27,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import io.github.nalugao.rfcstudio.token.ApiTokenDecoder;
+import io.github.nalugao.rfcstudio.token.ApiTokenService;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -79,9 +81,10 @@ public class SecurityConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(key));
     }
 
+    /** JWT do login ou token de acesso pessoal (rfcs_…), no mesmo cabeçalho Bearer. */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey key) {
-        return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(SecretKey key, ApiTokenService tokens) {
+        return new ApiTokenDecoder(NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build(), tokens);
     }
 
     @Bean

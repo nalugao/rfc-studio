@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useWorkspace } from '../workspace/WorkspaceContext.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useToast } from './Toast.jsx'
@@ -132,6 +132,7 @@ export function Sidebar({ onNavigate }) {
         <button type="button" className="sbtn pri-s" onClick={() => setCreating('')}>+ Projeto</button>
         <div className="me">
           <span title={user?.email}>{user?.name}</span>
+          <Link className="lnk-s" to="/conectar" onClick={onNavigate}>Conectar ao Claude</Link>
           <button
             type="button"
             className="lnk-s"

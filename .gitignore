@@ -5,6 +5,7 @@ backend/src/main/resources/static/
 
 # Frontend
 frontend/node_modules/
+mcp/node_modules/
 frontend/dist/
 
 # Ambiente

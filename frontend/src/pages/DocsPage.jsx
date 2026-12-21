@@ -18,6 +18,7 @@ const NAV = [
     ['erros', 'Erros'],
     ['documento', 'Documento RFC'],
     ['compartilhar', 'Compartilhar e histórico'],
+    ['claude', 'Usar pelo Claude'],
     ['atalhos', 'Atalhos e dicas'],
   ]],
   ['Contribuir', [
@@ -256,6 +257,37 @@ export function DocsPage() {
             <Shot src="historico" alt="Histórico de versões com uma versão nomeada e uma automática" />
           </section>
 
+          <section className="dsec" id="claude">
+            <h2>Usar pelo Claude</h2>
+            <p>Com o servidor MCP do RFC Studio, o Claude Code (no terminal) lê e edita seus projetos. Você pede em português e ele monta tudo aqui:</p>
+            <ul>
+              <li>“Crie no RFC Studio a RFC de um sistema de biblioteca, com empréstimo e devolução de livros.”</li>
+              <li>“Revise a RFC de reservas e me diga o que está faltando.”</li>
+              <li>“Adicione uma tabela de multas ligada ao empréstimo e uma rota para pagar a multa.”</li>
+              <li>“Gere a migração SQL do projeto Biblioteca e salve em src/main/resources/db/migration.”</li>
+            </ul>
+            <h3>Conectar</h3>
+            <ol>
+              <li>No rodapé da lateral, abra <b>Conectar ao Claude</b> e crie um <b>token de acesso</b>. Copie na hora: ele não aparece de novo.</li>
+              <li>Baixe o servidor MCP (uma vez só, precisa de Node 20 ou mais novo):</li>
+            </ol>
+            <Code>{`git clone ${REPO}.git ~/rfc-studio
+cd ~/rfc-studio/mcp && npm install`}</Code>
+            <ol start="3">
+              <li>Adicione ao Claude Code. A tela <b>Conectar ao Claude</b> monta o comando com o endereço e o token certos:</li>
+            </ol>
+            <Code>{`claude mcp add rfc-studio -s user -e RFC_STUDIO_URL=<endereço do RFC Studio> -e RFC_STUDIO_TOKEN=rfcs_… -- node ~/rfc-studio/mcp/server.js`}</Code>
+            <p>Confira com <code>claude mcp list</code>.</p>
+            <h3>O que o Claude pode e não pode</h3>
+            <ul>
+              <li>Pode listar e abrir projetos, criar projetos e editar contexto, tabelas, relações (inclusive chaves compostas), UNIQUE e índices, erros, endpoints e fluxos. Também vê as pendências, exporta SQL, OpenAPI, Markdown e Mermaid e salva versões no histórico.</li>
+              <li>Não pode excluir projetos, criar links públicos nem mexer em tokens: isso fica só com o login no navegador, e o servidor recusa mesmo que alguém tente usar o token direto na API.</li>
+              <li>Toda edição salva na hora e entra no histórico de versões, então dá para voltar. Antes de uma mudança grande, peça para o Claude <i>salvar uma versão</i>.</li>
+              <li>Se o projeto estiver aberto no navegador, ele se atualiza sozinho quando você volta para a aba (se você não tiver mudanças sem salvar).</li>
+            </ul>
+            <p>Em <b>Conectar ao Claude</b> você vê quando cada token foi usado pela última vez e pode apagar qualquer um: ele para de funcionar na hora.</p>
+          </section>
+
           <section className="dsec" id="atalhos">
             <h2>Atalhos e dicas</h2>
             <table className="dtable">
@@ -291,9 +323,10 @@ export function DocsPage() {
   lib/          regras puras: schema.js (SQL, relações, chaves), sequence.js, checks.js,
                 markdown.js, usage.js, gen/ (openapi.js, spring.js), zip.js
   project/      abas do projeto; db/ tem o canvas, o painel da tabela e o de código
-  pages/        entrada, início, página pública (/r/…) e esta documentação (/docs)
+  pages/        entrada, início, página pública (/r/…), Conectar ao Claude e esta documentação (/docs)
+mcp/            servidor MCP (Node): ops.js (operações por nome), tools.js (ferramentas), api.js
 backend/src/main/
-  java/…/       auth, folder, project (+ versões), share, template, error, security
+  java/…/       auth, folder, project (+ versões), share, token, template, error, security
   resources/    application.yml, db/migration (Flyway), rfc-templates (o modelo)`}</Code>
             <p>A própria RFC do RFC Studio, feita no formato que ele ensina, está em <a href={FILE('docs/rfc.md')}>docs/rfc.md</a>.</p>
           </section>
@@ -311,7 +344,8 @@ npm install
 npm run dev                     # app em http://localhost:5173 (o Vite repassa /api para a 8080)`}</Code>
             <h3>Testes</h3>
             <Code>{`cd backend && mvn test          # integração com PostgreSQL de verdade (o jsonb não existe no H2)
-cd frontend && npm test         # regras puras: SQL, relações, chaves, geradores, pendências, Markdown`}</Code>
+cd frontend && npm test         # regras puras: SQL, relações, chaves, geradores, pendências, Markdown
+cd mcp && npm install && npm test   # servidor MCP: operações e ferramentas por um cliente MCP`}</Code>
             <p>O CI roda os testes do backend (com um PostgreSQL), os do frontend e o build da imagem Docker em cada pull request.</p>
           </section>
 
@@ -341,7 +375,7 @@ cd frontend && npm test         # regras puras: SQL, relações, chaves, gerador
 
           <section className="dsec" id="api">
             <h2>API</h2>
-            <p>A API é REST com JSON. Depois do login (<code>POST /api/auth/login</code>), mande o token no cabeçalho <code>Authorization: Bearer &lt;token&gt;</code>. Rotas principais:</p>
+            <p>A API é REST com JSON. Mande no cabeçalho <code>Authorization: Bearer &lt;token&gt;</code> o token do login (<code>POST /api/auth/login</code>) ou um token de acesso pessoal (<code>rfcs_…</code>), criado em <b>Conectar ao Claude</b>. Com o token pessoal, excluir projeto, criar link público e gerenciar tokens respondem 403 <code>RS000006</code>. Rotas principais:</p>
             <table className="dtable">
               <tbody>
                 <tr><td><code>POST /api/auth/register</code>, <code>/login</code></td><td>Cadastro e login.</td></tr>
@@ -350,6 +384,7 @@ cd frontend && npm test         # regras puras: SQL, relações, chaves, gerador
                 <tr><td><code>/api/projects/{'{id}'}/versions</code></td><td>Histórico: listar, ver, salvar nomeada e restaurar.</td></tr>
                 <tr><td><code>/api/projects/{'{id}'}/share</code></td><td>Ligar, ver e desligar o link só leitura.</td></tr>
                 <tr><td><code>GET /api/public/projects/{'{token}'}</code></td><td>RFC compartilhada, sem login.</td></tr>
+                <tr><td><code>GET|POST|DELETE /api/tokens</code></td><td>Tokens de acesso pessoais (só com o login do navegador).</td></tr>
                 <tr><td><code>GET /api/templates</code>, <code>/api/config</code></td><td>Modelos disponíveis e configuração pública.</td></tr>
               </tbody>
             </table>

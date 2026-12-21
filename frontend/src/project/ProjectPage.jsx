@@ -38,7 +38,7 @@ function ProjectEditor({ id, tab }) {
   const ws = useWorkspace()
   const toast = useToast()
   const navigate = useNavigate()
-  const editor = useProjectEditor(id, ws.upsertProject)
+  const editor = useProjectEditor(id, ws.upsertProject, () => toast('Projeto atualizado com mudanças feitas fora desta aba'))
   const { project, status, save, edit, undo } = editor
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sharing, setSharing] = useState(false)

@@ -12,7 +12,7 @@ const GROUP_MS = 1200
  *   Edições seguidas com a mesma key (ex.: digitar no mesmo campo) viram um só passo de desfazer.
  * - Cada gravação manda a versão lida; se outro lugar gravou antes, o estado vira 'conflict'.
  */
-export function useProjectEditor(id, onSaved) {
+export function useProjectEditor(id, onSaved, onExternalChange) {
   const [project, setProject] = useState(null)
   const [status, setStatus] = useState('loading') // loading | ready | error | notfound
   const [save, setSave] = useState('saved') // saved | pending | saving | error | conflict
@@ -25,6 +25,8 @@ export function useProjectEditor(id, onSaved) {
   const dirty = useRef(false)
   const savedCb = useRef(onSaved)
   savedCb.current = onSaved
+  const externalCb = useRef(onExternalChange)
+  externalCb.current = onExternalChange
 
   useEffect(() => {
     let alive = true
@@ -150,6 +152,41 @@ export function useProjectEditor(id, onSaved) {
       if (dirty.current) doSave()
     }
   }, [doSave])
+
+  /*
+   * Ao voltar para a aba: se o projeto mudou em outro lugar (outra aba, o Claude pelo MCP) e aqui não há
+   * nada pendente, carrega a versão nova em silêncio, em vez de esperar um conflito na próxima gravação.
+   */
+  useEffect(() => {
+    let checking = false
+    const check = async () => {
+      if (document.visibilityState !== 'visible' || checking || !ref.current || dirty.current || inFlight.current) return
+      checking = true
+      try {
+        const p = await api.project(id)
+        if (p.version > version.current && !dirty.current && !inFlight.current) {
+          const proj = { ...p, folderId: p.folderId || null, content: normContent(p.content) }
+          ref.current = proj
+          version.current = p.version
+          past.current = []
+          setProject(proj)
+          setSave('saved')
+          savedCb.current?.(p)
+          externalCb.current?.()
+        }
+      } catch {
+        /* sem rede: tenta na próxima vez */
+      } finally {
+        checking = false
+      }
+    }
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [id])
 
   /** Grava agora o que estiver pendente. Devolve false se não deu (erro ou conflito). */
   const flush = useCallback(async () => {

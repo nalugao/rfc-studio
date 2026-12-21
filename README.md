@@ -21,6 +21,7 @@ Projetos ficam organizados em **pastas**. Cada projeto tem seis abas, na ordem d
 | **Fluxos** | Diagramas de sequência: participantes, chamadas, respostas, notas e blocos `opt`/`alt`/`loop`, com explicação passo a passo. |
 | **Erros** | Catálogo de erros com códigos automáticos, formato da resposta e onde cada erro é usado. |
 | **Documento RFC** | A RFC completa montada a partir das abas, uma lista de pendências antes do código e exportação em Markdown (com os diagramas em Mermaid, que o GitHub renderiza) e em **PDF**. **Compartilhar por link** só leitura, sem conta, que dá para desligar a qualquer momento. **Histórico de versões**: automáticas a cada sessão de edição e nomeadas, com ver e restaurar. |
+| **Pelo Claude (MCP)** | O Claude Code lê e edita seus projetos: “crie a RFC de um sistema de biblioteca”. Token de acesso pessoal em *Conectar ao Claude* e servidor em [`mcp/`](mcp/README.md). |
 
 Tudo salva sozinho. Se o mesmo projeto for alterado em outra aba ou dispositivo, o app avisa em vez de sobrescrever (trava otimista com número de versão). `Ctrl+Z` desfaz.
 
@@ -60,6 +61,7 @@ Testes:
 ```bash
 cd backend && mvn test          # integração com PostgreSQL de verdade (o jsonb não existe no H2)
 cd frontend && npm test         # regras puras: SQL, relacionamentos, fluxos, pendências, Markdown
+cd mcp && npm install && npm test   # servidor MCP
 ```
 
 ## Arquitetura

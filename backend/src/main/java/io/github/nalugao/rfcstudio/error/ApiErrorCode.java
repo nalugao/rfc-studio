@@ -13,6 +13,8 @@ public enum ApiErrorCode {
     BAD_CREDENTIALS("RS000003", HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos"),
     EMAIL_TAKEN("RS000004", HttpStatus.CONFLICT, "Este e-mail já tem uma conta"),
     REGISTRATION_DISABLED("RS000005", HttpStatus.FORBIDDEN, "O cadastro de novas contas está desativado nesta instalação"),
+    TOKEN_NOT_ALLOWED("RS000006", HttpStatus.FORBIDDEN, "Esta ação não é permitida com token de acesso: use o login no navegador"),
+    TOKEN_NOT_FOUND("RS000007", HttpStatus.NOT_FOUND, "Token inexistente"),
     FOLDER_NOT_FOUND("RS000101", HttpStatus.NOT_FOUND, "Pasta inexistente"),
     PROJECT_NOT_FOUND("RS000201", HttpStatus.NOT_FOUND, "Projeto inexistente"),
     VERSION_CONFLICT("RS000202", HttpStatus.CONFLICT, "O projeto foi alterado em outro lugar"),

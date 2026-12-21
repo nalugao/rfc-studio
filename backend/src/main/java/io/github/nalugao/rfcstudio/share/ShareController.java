@@ -33,13 +33,13 @@ public class ShareController {
 
     @PostMapping("/api/projects/{id}/share")
     public ShareDto enable(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return service.enable(CurrentUser.id(jwt), id);
+        return service.enable(CurrentUser.sessionId(jwt), id);
     }
 
     @DeleteMapping("/api/projects/{id}/share")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void disable(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.disable(CurrentUser.id(jwt), id);
+        service.disable(CurrentUser.sessionId(jwt), id);
     }
 
     /** Leitura pública, sem login. Não entra em cache nem em buscadores. */

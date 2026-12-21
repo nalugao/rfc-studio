@@ -60,7 +60,7 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.delete(CurrentUser.id(jwt), id);
+        service.delete(CurrentUser.sessionId(jwt), id);
     }
 
     @PostMapping("/{id}/duplicate")

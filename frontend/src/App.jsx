@@ -10,6 +10,7 @@ import { ProjectPage } from './project/ProjectPage.jsx'
 import { ThemeSelect } from './components/ThemeSelect.jsx'
 import { PublicPage } from './pages/PublicPage.jsx'
 import { DocsPage } from './pages/DocsPage.jsx'
+import { ConnectPage } from './pages/ConnectPage.jsx'
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
               <Route index element={<HomePage />} />
               <Route path="/p/:id" element={<ProjectPage />} />
               <Route path="/p/:id/:tab" element={<ProjectPage />} />
+              <Route path="/conectar" element={<ConnectPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

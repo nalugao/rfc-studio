@@ -67,10 +67,13 @@ Login com e-mail e senha (BCrypt) e token JWT assinado com HS256, sem sessão no
 | GET | `/api/projects/{id}/versions/{versionId}` | Uma versão com o conteúdo | — | 200; 404 `RS000201`, `RS000205` |
 | POST | `/api/projects/{id}/versions` | Salva uma versão nomeada do estado atual | label (opcional) | 201; 404 `RS000201` |
 | POST | `/api/projects/{id}/versions/{versionId}/restore` | Restaura; o estado atual vira a versão "Antes de restaurar" | version | 200 com o projeto; 404 `RS000201`, `RS000205`; 409 `RS000202` |
+| GET | `/api/tokens` | Tokens de acesso da pessoa (sem o valor) | — | 200; 403 `RS000006` se chamado com token |
+| POST | `/api/tokens` | Cria um token de acesso (o valor aparece só nesta resposta) | name | 201; 400 `RS000001`; 403 `RS000006` |
+| DELETE | `/api/tokens/{id}` | Apaga o token; ele para de funcionar na hora | — | 204; 404 `RS000007`; 403 `RS000006` |
 | GET | `/api/templates` | Lista os modelos (aberta) | — | 200 |
 | POST | `/api/projects/from-template/{key}` | Cria projeto a partir de um modelo | folderId (opcional) | 201; 404 `RS000301` |
 
-Todas as rotas, menos as marcadas como abertas e `/actuator/health`, exigem `Authorization: Bearer <token>`; sem ele, 401 `RS000002`.
+Todas as rotas, menos as marcadas como abertas e `/actuator/health`, exigem `Authorization: Bearer <token>`; sem ele, 401 `RS000002`. O token pode ser o JWT do login ou um token de acesso pessoal (`rfcs_…`, usado pelo servidor MCP); com o token pessoal, excluir projeto, ligar ou desligar o link público e gerenciar tokens respondem 403 `RS000006`.
 
 ### Banco de dados
 
@@ -154,6 +157,8 @@ sequenceDiagram
 | `RS000003` | 401 | E-mail ou senha incorretos |
 | `RS000004` | 409 | Este e-mail já tem uma conta |
 | `RS000005` | 403 | O cadastro de novas contas está desativado nesta instalação |
+| `RS000006` | 403 | Esta ação não é permitida com token de acesso: use o login no navegador |
+| `RS000007` | 404 | Token inexistente |
 | `RS000101` | 404 | Pasta inexistente |
 | `RS000201` | 404 | Projeto inexistente |
 | `RS000202` | 409 | O projeto foi alterado em outro lugar (com `extra.currentVersion`) |
