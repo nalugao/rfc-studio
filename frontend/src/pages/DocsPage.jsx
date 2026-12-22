@@ -146,7 +146,7 @@ export function DocsPage() {
               <li>Os botões <b>PK</b>, <b>NN</b> (NOT NULL) e <b>UQ</b> (UNIQUE) de cada linha ligam e desligam na hora. Ligar PK liga NN junto. Um <b>?</b> depois do nome indica que a coluna aceita NULL.</li>
               <li>Arraste a alça <b>⋮⋮</b>, à esquerda da linha, para mudar a ordem das colunas.</li>
               <li><b>Largura da tabela</b>: arraste a borda direita do cabeçalho do card (aparece uma barrinha rosa) ou use o controle <i>Largura no canvas</i> no painel. Duplo clique na barrinha, ou <b>Ajustar ao conteúdo</b>, deixa a largura certa para o maior nome. Se a tabela crescer por cima de outra, as tabelas à direita abrem espaço.</li>
-              <li><b>Duplicar</b>: o ícone de cópia no cabeçalho do card (ou <K>Ctrl</K>+<K>D</K> com a tabela selecionada) cria <code>nome_copia</code> ao lado, com as colunas, chaves e largura. As FKs que apontam para outras tabelas vêm junto; renomeie o que precisar.</li>
+              <li><b>Duplicar</b>: selecione a tabela e use o botão <b>Duplicar</b>, ao lado de Organizar (ou <K>Ctrl</K>+<K>D</K>), cria <code>nome_copia</code> ao lado, com as colunas, chaves e largura. As FKs que apontam para outras tabelas vêm junto; renomeie o que precisar.</li>
               <li>No painel <b>Tabela</b> ficam todas as opções: DEFAULT, AUTO INCREMENT, nota da coluna, duplicar e excluir a tabela. O painel também mostra as rotas que usam a tabela (<i>Usada por</i>).</li>
             </ul>
             <h3>Zoom e organização</h3>

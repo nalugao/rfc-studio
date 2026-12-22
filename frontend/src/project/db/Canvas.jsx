@@ -287,6 +287,9 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
         <button className="btn pri sm" onClick={() => onNewTable(wrapRef.current)}>+ Tabela</button>
         <button className="btn sm" onClick={() => onOpenRelation(null)}>+ Relação</button>
         <button className="btn sm" onClick={() => { onLayout(wrapSize.w / zoom); wrapRef.current.scrollTo(0, 0) }}>Organizar</button>
+        {onDuplicate && (
+          <button className="btn sm" disabled={!sel} title={sel ? 'Duplicar a tabela selecionada (Ctrl+D)' : 'Selecione uma tabela para duplicar'} onClick={() => onDuplicate(sel)}>Duplicar</button>
+        )}
         <div className="zoom" role="group" aria-label="Zoom">
           <button onClick={() => step(-1)} aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
           <button onClick={() => zoomTo(1)} className="zpct" title="Voltar para 100%">{Math.round(zoom * 100)}%</button>
@@ -332,18 +335,6 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                 />
                 <div className="th" style={{ height: HEAD_H }} onPointerDown={(e) => startDrag(e, t)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
                   <span className="tnm">{t.name || "sem_nome"}</span>
-                  {onDuplicate && (
-                    <button
-                      type="button"
-                      className="tdup"
-                      title="Duplicar tabela (Ctrl+D)"
-                      aria-label={`Duplicar ${t.name}`}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => { e.stopPropagation(); onDuplicate(t.id) }}
-                    >
-                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M11 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6.5A1.5 1.5 0 0 0 3 11h.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-                    </button>
-                  )}
                   <small>{t.jn ? 'N:N' : `${pkCols(t).length > 1 ? 'PK composta · ' : ''}${t.cols.length} col`}</small>
                 </div>
                 {t.cols.map((c) => {
