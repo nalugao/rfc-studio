@@ -7,6 +7,61 @@ export const needsQuote = (n) => !/^[a-z_][a-z0-9_]*$/.test(n || '') || RESERVED
 
 /* ---------- geometria do canvas (sem medir o DOM) ---------- */
 export const TABLE_W = 290
+export const TABLE_MIN_W = 220
+export const TABLE_MAX_W = 640
+const clampW = (w) => Math.min(TABLE_MAX_W, Math.max(TABLE_MIN_W, Math.round(w)))
+/** Largura da tabela no canvas: a que a pessoa ajustou (t.w) ou a padrão. */
+export const tableWidth = (t) => (t && t.w ? clampW(t.w) : TABLE_W)
+
+/**
+ * Largura que cabe o maior nome de coluna e tipo, sem medir o DOM (estimativa por caractere,
+ * nas fontes do card). Usada no "ajustar ao conteúdo".
+ */
+export function fitWidth(t) {
+  const row = (c) => 12 + 74 + 6 + c.name.length * 7.6 + (c.nn || c.pk ? 0 : 8) + (c.ref ? 30 : 0) + 10 + (c.type || '').length * 7.7 + 16
+  const head = 24 + (t.name || '').length * 9 + 90
+  return Math.min(TABLE_MAX_W, Math.max(TABLE_MIN_W, Math.ceil(Math.max(head, ...t.cols.map(row)) / 10) * 10))
+}
+
+/**
+ * Depois de alargar uma tabela: se ela passou por cima de alguma vizinha à direita, empurra todas as
+ * tabelas que estão à direita dela pela mesma distância, mantendo o desenho. Devolve quanto empurrou.
+ */
+export function makeRoom(schema, tid, gap = 60) {
+  const t = findTable(schema, tid)
+  if (!t) return 0
+  const right = t.x + tableWidth(t)
+  const h = tableHeight(t)
+  const hit = schema.tables.filter((o) => o !== t && o.x > t.x && o.x < right + gap && o.y < t.y + h && o.y + tableHeight(o) > t.y)
+  if (!hit.length) return 0
+  const dx = right + gap - Math.min(...hit.map((o) => o.x))
+  for (const o of schema.tables) if (o !== t && o.x > t.x) o.x += dx
+  return dx
+}
+
+/** Duplica a tabela (colunas, chaves e FKs para ela mesma) num lugar livre ao lado. Devolve a cópia. */
+export function duplicateTable(schema, tid) {
+  const t = findTable(schema, tid)
+  if (!t) return null
+  const map = {}
+  const copy = { ...structuredClone(t), id: nid('t') }
+  let name = t.name + '_copia'
+  for (let i = 2; schema.tables.some((x) => x.name === name); i++) name = `${t.name}_copia${i}`
+  copy.name = name
+  copy.jn = false
+  copy.cols.forEach((c) => { const n = nid('c'); map[c.id] = n; c.id = n })
+  copy.cols.forEach((c) => { if (c.ref && c.ref.t === t.id) c.ref = { ...c.ref, t: copy.id, c: map[c.ref.c] } })
+  copy.keys = (copy.keys || []).map((k) => ({ ...k, id: nid('k'), cols: k.cols.map((x) => ({ ...x, c: map[x.c] })) }))
+  const w = tableWidth(t)
+  const h = tableHeight(t)
+  const hits = (x, y) => schema.tables.some((o) => x < o.x + tableWidth(o) + 20 && x + w + 20 > o.x && y < o.y + tableHeight(o) + 20 && y + h + 20 > o.y)
+  const tries = [[t.x + w + 60, t.y], [t.x, t.y + h + 60]]
+  for (let i = 1; i <= 40; i++) tries.push([t.x + w + 60, t.y + i * 40], [t.x, t.y + h + 60 + i * 40])
+  const spot = tries.find(([x, y]) => !hits(x, y)) || [t.x + 30, t.y + 30]
+  ;[copy.x, copy.y] = spot
+  schema.tables.push(copy)
+  return copy
+}
 export const HEAD_H = 38
 export const ROW_H = 28
 export const tableHeight = (t) => HEAD_H + Math.max(1, t.cols.length) * ROW_H
@@ -99,8 +154,8 @@ export function relationPath({ t, r, cols, rcs, one, required }) {
   const avgY = (tb, cs) => cs.reduce((a, x) => a + rowY(tb, x.id), 0) / cs.length
   const ay = avgY(t, cols)
   const by = avgY(r, rcs)
-  const a = { l: t.x, r: t.x + TABLE_W }
-  const b = { l: r.x, r: r.x + TABLE_W }
+  const a = { l: t.x, r: t.x + tableWidth(t) }
+  const b = { l: r.x, r: r.x + tableWidth(r) }
   let x1, x2, d1, d2
   if (t.id !== r.id && a.r + 30 < b.l) [x1, x2, d1, d2] = [a.r, b.l, 1, -1]
   else if (t.id !== r.id && b.r + 30 < a.l) [x1, x2, d1, d2] = [a.l, b.r, -1, 1]
@@ -305,11 +360,15 @@ export function autoLayout(schema, width = 1200) {
   const n = schema.tables.length
   if (!n) return
   const per = Math.max(1, Math.min(Math.ceil(Math.sqrt(n * 1.5)), Math.floor((width - 40) / 350) || 1))
+  // colunas da grade com a largura da maior tabela de cada coluna (tabelas podem ter larguras diferentes)
+  const colW = []
+  schema.tables.forEach((t, i) => { colW[i % per] = Math.max(colW[i % per] || 0, tableWidth(t)) })
+  const colX = colW.map((_, i) => 40 + colW.slice(0, i).reduce((a, w) => a + w + 60, 0))
   let y = 40
   for (let r = 0; r * per < n; r++) {
     let h = 0
     schema.tables.slice(r * per, r * per + per).forEach((t, i) => {
-      t.x = 40 + i * 350
+      t.x = colX[i]
       t.y = y
       h = Math.max(h, tableHeight(t))
     })

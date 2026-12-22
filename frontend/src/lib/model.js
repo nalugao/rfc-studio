@@ -35,6 +35,7 @@ export function normSchema(s = {}) {
       jn: !!t.jn,
       x: Number(t.x) || 40 + i * 30,
       y: Number(t.y) || 40 + i * 30,
+      ...(Number(t.w) >= 220 && Number(t.w) <= 640 ? { w: Math.round(Number(t.w)) } : {}),
       cols: arr(t.cols).map(normColumn),
       keys: arr(t.keys)
         .map((k) => ({

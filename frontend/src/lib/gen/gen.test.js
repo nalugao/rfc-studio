@@ -86,3 +86,64 @@ describe('endpoints ↔ tabelas', () => {
     expect(x.endpoints[0].tables).toEqual([])
   })
 })
+
+import { TABLE_W, autoLayout, duplicateTable, fitWidth, relationPath, tableHeight, tableWidth } from '../schema.js'
+describe('largura e duplicar tabela', () => {
+  const mk = () => normContent({ schema: { tables: [
+    { id: 'a', name: 'room', x: 40, y: 40, cols: [{ id: 'a1', name: 'id', type: 'BIGINT', pk: true }, { id: 'a2', name: 'parent_id', type: 'BIGINT', ref: { t: 'a', c: 'a1' } }], keys: [{ id: 'k', kind: 'uq', cols: [{ c: 'a2' }] }] },
+    { id: 'b', name: 'booking', x: 400, y: 40, w: 420, cols: [{ id: 'b1', name: 'id', type: 'BIGINT', pk: true }, { id: 'b2', name: 'room_id', type: 'BIGINT', ref: { t: 'a', c: 'a1' } }] },
+  ] } })
+  it('largura padrão, ajustada e limites', () => {
+    const c = mk()
+    expect(tableWidth(c.schema.tables[0])).toBe(TABLE_W)
+    expect(tableWidth(c.schema.tables[1])).toBe(420)
+    expect(normContent({ schema: { tables: [{ id: 'x', name: 'x', w: 99999, cols: [] }] } }).schema.tables[0].w).toBeUndefined()
+  })
+  it('ajustar ao conteúdo cresce com nomes longos', () => {
+    const t = { name: 't', cols: [{ name: 'id', type: 'INT', pk: true }] }
+    const long = { name: 't', cols: [{ name: 'data_de_confirmacao_do_pagamento_pelo_banco', type: 'TIMESTAMPTZ', nn: true }] }
+    expect(fitWidth(t)).toBe(220)
+    expect(fitWidth(long)).toBeGreaterThan(450)
+  })
+  it('linhas saem da borda real da tabela', () => {
+    const c = mk()
+    const rel = { t: c.schema.tables[1], r: c.schema.tables[0], cols: [c.schema.tables[1].cols[1]], rcs: [c.schema.tables[0].cols[0]], one: false, required: false }
+    expect(relationPath(rel).x1).toBe(400) // booking está à direita: sai pela esquerda
+    rel.t = { ...rel.t, x: -600 }
+    expect(relationPath(rel).x1).toBe(-600 + 420)
+  })
+  it('duplicar: nome único, ids novos, FK para si mesma e chaves remapeadas, lugar livre', () => {
+    const c = mk()
+    const copy = duplicateTable(c.schema, 'a')
+    const again = duplicateTable(c.schema, 'a')
+    expect([copy.name, again.name]).toEqual(['room_copia', 'room_copia2'])
+    expect(copy.cols[1].ref).toEqual({ t: copy.id, c: copy.cols[0].id })
+    expect(copy.keys[0].cols[0].c).toBe(copy.cols[1].id)
+    const overlap = (p, q) => p.x < q.x + tableWidth(q) && p.x + tableWidth(p) > q.x && p.y < q.y + tableHeight(q) && p.y + tableHeight(p) > q.y
+    expect(c.schema.tables.filter((t) => t !== copy && overlap(copy, t))).toEqual([])
+  })
+  it('organizar respeita larguras diferentes', () => {
+    const c = mk()
+    autoLayout(c.schema, 1200)
+    const [a, b] = c.schema.tables
+    expect(b.x).toBeGreaterThanOrEqual(a.x + tableWidth(a) + 60)
+  })
+})
+
+import { makeRoom } from '../schema.js'
+describe('abrir espaço ao alargar', () => {
+  it('empurra as tabelas à direita quando a largura invade a vizinha', () => {
+    const c = normContent({ schema: { tables: [
+      { id: 'a', name: 'a', x: 40, y: 40, w: 500, cols: [{ id: 'a1', name: 'id', type: 'INT', pk: true }] },
+      { id: 'b', name: 'b', x: 390, y: 40, cols: [{ id: 'b1', name: 'id', type: 'INT', pk: true }] },
+      { id: 'c', name: 'c', x: 740, y: 400, cols: [{ id: 'c1', name: 'id', type: 'INT', pk: true }] },
+      { id: 'd', name: 'd', x: 40, y: 400, cols: [{ id: 'd1', name: 'id', type: 'INT', pk: true }] },
+    ] } })
+    expect(makeRoom(c.schema, 'a')).toBe(210)
+    const [a, b, cc, d] = c.schema.tables
+    expect(b.x).toBe(600)
+    expect(cc.x).toBe(950) // também anda, para manter o desenho
+    expect(d.x).toBe(40) // abaixo e não à direita: fica
+    expect(makeRoom(c.schema, 'a')).toBe(0)
+  })
+})

@@ -145,6 +145,8 @@ export function DocsPage() {
               <li>Passe o mouse no card e use o <b>+</b> embaixo dele para adicionar uma coluna.</li>
               <li>Os botões <b>PK</b>, <b>NN</b> (NOT NULL) e <b>UQ</b> (UNIQUE) de cada linha ligam e desligam na hora. Ligar PK liga NN junto. Um <b>?</b> depois do nome indica que a coluna aceita NULL.</li>
               <li>Arraste a alça <b>⋮⋮</b>, à esquerda da linha, para mudar a ordem das colunas.</li>
+              <li><b>Largura da tabela</b>: arraste a borda direita do cabeçalho do card (aparece uma barrinha rosa) ou use o controle <i>Largura no canvas</i> no painel. Duplo clique na barrinha, ou <b>Ajustar ao conteúdo</b>, deixa a largura certa para o maior nome. Se a tabela crescer por cima de outra, as tabelas à direita abrem espaço.</li>
+              <li><b>Duplicar</b>: o ícone de cópia no cabeçalho do card (ou <K>Ctrl</K>+<K>D</K> com a tabela selecionada) cria <code>nome_copia</code> ao lado, com as colunas, chaves e largura. As FKs que apontam para outras tabelas vêm junto; renomeie o que precisar.</li>
               <li>No painel <b>Tabela</b> ficam todas as opções: DEFAULT, AUTO INCREMENT, nota da coluna, duplicar e excluir a tabela. O painel também mostra as rotas que usam a tabela (<i>Usada por</i>).</li>
             </ul>
             <h3>Zoom e organização</h3>
@@ -294,6 +296,7 @@ cd ~/rfc-studio/mcp && npm install`}</Code>
               <tbody>
                 <tr><td><K>Ctrl</K>+<K>Z</K> (<K>⌘</K>+<K>Z</K> no Mac)</td><td>Desfaz a última mudança do projeto (fora de campos de texto).</td></tr>
                 <tr><td><K>Ctrl</K> + roda do mouse</td><td>Zoom no canvas do banco.</td></tr>
+                <tr><td><K>Ctrl</K>+<K>D</K> (<K>⌘</K>+<K>D</K> no Mac)</td><td>Duplica a tabela selecionada no canvas.</td></tr>
                 <tr><td><K>Delete</K> ou <K>Backspace</K></td><td>Exclui a tabela selecionada no canvas (dá para desfazer).</td></tr>
                 <tr><td><K>Esc</K></td><td>Tira a seleção da tabela, cancela uma edição no card ou fecha uma janela.</td></tr>
                 <tr><td><K>Enter</K> / <K>Tab</K></td><td>No card: confirma o nome e passa para o tipo / para o próximo campo.</td></tr>

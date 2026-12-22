@@ -621,3 +621,19 @@ kbd { font: 600 12px var(--mono); padding: 1px 6px; border: 1px solid var(--line
 .paper table.rels th { font-size: 12px; color: var(--soft); }
 .paper table.rels code { white-space: nowrap; }
 @media print { .erdfig { overflow: visible; break-inside: avoid; } .erdsvg .ehead { fill: #06222e !important; } }
+
+/* ---------- largura da tabela e duplicar no card ---------- */
+/* só na borda direita do cabeçalho: nas linhas, a borda é das bolinhas que criam relações */
+.rsz { position: absolute; top: 0; right: -6px; height: 38px; width: 12px; cursor: ew-resize; z-index: 3; touch-action: none; }
+.rsz::after { content: ''; position: absolute; top: 9px; right: 4px; width: 4px; height: 20px; border-radius: 3px; background: var(--pink); opacity: 0; transition: opacity 0.12s; }
+.tbl:hover .rsz::after, .tbl.on .rsz::after, .rsz:active::after { opacity: 0.85; }
+.th .tnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th small { white-space: nowrap; }
+.tdup { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--head-ink); opacity: 0; cursor: pointer; flex: none; }
+.tbl:hover .tdup, .tbl.on .tdup, .tdup:focus-visible { opacity: 0.8; }
+.tdup:hover { opacity: 1; background: rgba(255, 255, 255, 0.14); }
+@media (hover: none) { .tdup { opacity: 0.8; } .rsz::after { opacity: 0.5; } }
+.wctl { flex-wrap: wrap; align-items: center; gap: 8px; }
+.wctl input[type=range] { flex: 1 1 140px; accent-color: var(--pink); min-height: 0 !important; padding: 0 !important; border: 0 !important; }
+.wval { min-width: 52px; }
+.tbl.on { z-index: 4; }

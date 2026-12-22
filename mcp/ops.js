@@ -7,7 +7,7 @@ import { nid } from '../frontend/src/lib/ids.js'
 import { STACKS, STATUSES, METHODS, DELETE_RULES, KIND } from '../frontend/src/lib/model.js'
 import {
   applyRelation, autoLayout, clearRefs, dropRelation, findCol, groupCols, keyName, newColumn, parentKey,
-  pkCols, planRelation, pruneKeys, relations, tableHeight, TABLE_W,
+  pkCols, planRelation, pruneKeys, relations, tableHeight, tableWidth, TABLE_W,
 } from '../frontend/src/lib/schema.js'
 import { nextCode } from '../frontend/src/lib/errors.js'
 import { pruneTableRefs } from '../frontend/src/lib/usage.js'
@@ -61,7 +61,7 @@ export function updateContext(content, p) {
 function place(schema, t) {
   const i = schema.tables.length - 1
   const x = 40 + (i % 3) * (TABLE_W + 60)
-  const below = schema.tables.filter((o) => o !== t && Math.abs(o.x - x) < TABLE_W / 2)
+  const below = schema.tables.filter((o) => o !== t && o.x < x + tableWidth(t) && o.x + tableWidth(o) > x)
   t.x = x
   t.y = below.length ? Math.max(...below.map((o) => o.y + tableHeight(o))) + 60 : 40
 }

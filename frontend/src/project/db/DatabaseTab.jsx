@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, clearRefs, dropRelation, findTable, fixRelation, newColumn, parseSQL, relationIssue, relations } from '../../lib/schema.js'
+import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, clearRefs, dropRelation, duplicateTable, findTable, fixRelation, newColumn, parseSQL, relationIssue, relations } from '../../lib/schema.js'
 import { nid } from '../../lib/ids.js'
 import { copyText } from '../../components/fields.jsx'
 import { Canvas } from './Canvas.jsx'
@@ -49,11 +49,23 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
         })
         setSel(null)
         toast('Tabela excluída', undoAction)
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && sel) {
+        e.preventDefault()
+        duplicate(sel)
       } else if (e.key === 'Escape') setSel(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [sel, dlg, edit, toast, undoAction])
+  }, [sel, dlg, edit, toast, undoAction]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function duplicate(tid) {
+    let copy = null
+    edit((c) => (copy = duplicateTable(c.schema, tid)))
+    if (copy) {
+      setSel(copy.id)
+      toast(`Tabela ${copy.name} criada`, undoAction)
+    }
+  }
 
   function newTable(wrap) {
     let n = 1
@@ -139,6 +151,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
         setZoom={setZoom}
         issues={issues}
         onFix={fixIssue}
+        onDuplicate={duplicate}
       />
       <aside className="sp">
         <div className="stabs" role="tablist">

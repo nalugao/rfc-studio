@@ -1,4 +1,4 @@
-import { clearRefs, dropRelation, findTable, newColumn, pruneKeys, relations } from '../../lib/schema.js'
+import { TABLE_MAX_W, TABLE_MIN_W, TABLE_W, clearRefs, dropRelation, duplicateTable, findTable, fitWidth, makeRoom, newColumn, pruneKeys, relations, tableWidth } from '../../lib/schema.js'
 import { KeysSection } from './KeysSection.jsx'
 import { OPS, opOf, pruneTableRefs } from '../../lib/usage.js'
 import { nid } from '../../lib/ids.js'
@@ -43,13 +43,12 @@ export function TablePanel({ schema, endpoints = [], goTab, sel, edit, onSelect,
   }
 
   function duplicate() {
-    const map = {}
-    const copy = { ...structuredClone(t), id: nid('t'), name: t.name + '_copia', x: t.x + 30, y: t.y + 30 }
-    copy.cols.forEach((c) => { const n = nid('c'); map[c.id] = n; c.id = n })
-    copy.cols.forEach((c) => { if (c.ref && c.ref.t === t.id) c.ref = { ...c.ref, t: copy.id, c: map[c.ref.c] } })
-    copy.keys = (copy.keys || []).map((k) => ({ ...k, id: nid('k'), cols: k.cols.map((x) => ({ ...x, c: map[x.c] })) }))
-    edit((c) => c.schema.tables.push(copy))
-    onSelect(copy.id)
+    let copy = null
+    edit((c) => (copy = duplicateTable(c.schema, t.id)))
+    if (copy) {
+      onSelect(copy.id)
+      toast(`Tabela ${copy.name} criada`, undoAction)
+    }
   }
 
   function removeTable() {
@@ -68,6 +67,16 @@ export function TablePanel({ schema, endpoints = [], goTab, sel, edit, onSelect,
         <span>Nome da tabela</span>
         <input className="tname" value={t.name} onChange={(e) => upd((tb) => (tb.name = e.target.value.trim()), 'tname.' + t.id)} spellCheck={false} />
       </label>
+
+      <div className="fld">
+        <span id={'w-' + t.id}>Largura no canvas</span>
+        <div className="row wctl">
+          <input type="range" min={TABLE_MIN_W} max={TABLE_MAX_W} step="10" value={tableWidth(t)} aria-labelledby={'w-' + t.id} aria-valuetext={`${tableWidth(t)} pixels`} onChange={(e) => { const w = Number(e.target.value); edit((c) => { findTable(c.schema, t.id).w = w; makeRoom(c.schema, t.id) }, 'w.' + t.id) }} />
+          <span className="small wval">{tableWidth(t)} px</span>
+          <button className="btn sm" onClick={() => edit((c) => { const tb = findTable(c.schema, t.id); tb.w = fitWidth(tb); makeRoom(c.schema, t.id) })}>Ajustar ao conteúdo</button>
+          {t.w && t.w !== TABLE_W && <button className="lnk" onClick={() => upd((tb) => delete tb.w)}>Padrão</button>}
+        </div>
+      </div>
 
       <div className="rel">
         <h3>Relacionamentos</h3>

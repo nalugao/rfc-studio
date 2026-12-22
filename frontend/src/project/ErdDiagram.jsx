@@ -1,4 +1,4 @@
-import { HEAD_H, ROW_H, TABLE_W, relationPath, relations, tableHeight } from '../lib/schema.js'
+import { HEAD_H, ROW_H, relationPath, relations, tableHeight, tableWidth } from '../lib/schema.js'
 
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
@@ -10,7 +10,7 @@ export function ErdDiagram({ schema }) {
   const pad = 70
   const minX = Math.min(...tables.map((t) => t.x)) - pad
   const minY = Math.min(...tables.map((t) => t.y)) - 30
-  const maxX = Math.max(...tables.map((t) => t.x + TABLE_W)) + pad
+  const maxX = Math.max(...tables.map((t) => t.x + tableWidth(t))) + pad
   const maxY = Math.max(...tables.map((t) => t.y + tableHeight(t))) + 30
   const w = maxX - minX
   const h = maxY - minY
@@ -28,26 +28,31 @@ export function ErdDiagram({ schema }) {
             </g>
           )
         })}
-        {tables.map((t) => (
+        {tables.map((t) => {
+          const W = tableWidth(t)
+          const nameMax = Math.floor((W - 64) / 8.6)
+          const colMax = Math.max(8, Math.floor((W - 160) / 7.4))
+          return (
           <g key={t.id} transform={`translate(${t.x} ${t.y})`}>
-            <rect className="ecard" width={TABLE_W} height={tableHeight(t)} rx="10" />
-            <path className="ehead" d={`M0 10a10 10 0 0 1 10-10h${TABLE_W - 20}a10 10 0 0 1 10 10v${HEAD_H - 10}h-${TABLE_W}z`} />
-            <text className="ename" x="12" y={HEAD_H / 2}>{cut(t.name, 26)}</text>
-            <text className="ecount" x={TABLE_W - 12} y={HEAD_H / 2}>{t.jn ? 'N:N' : `${t.cols.length} col`}</text>
+            <rect className="ecard" width={W} height={tableHeight(t)} rx="10" />
+            <path className="ehead" d={`M0 10a10 10 0 0 1 10-10h${W - 20}a10 10 0 0 1 10 10v${HEAD_H - 10}h-${W}z`} />
+            <text className="ename" x="12" y={HEAD_H / 2}>{cut(t.name, nameMax)}</text>
+            <text className="ecount" x={W - 12} y={HEAD_H / 2}>{t.jn ? 'N:N' : `${t.cols.length} col`}</text>
             {t.cols.map((c, i) => {
               const y = HEAD_H + i * ROW_H
               const mark = c.pk ? 'PK' : fkIds.has(c.id) ? 'FK' : c.uq ? 'UQ' : ''
               return (
                 <g key={c.id}>
-                  {i > 0 && <line className="esep" x1="0" x2={TABLE_W} y1={y} y2={y} />}
+                  {i > 0 && <line className="esep" x1="0" x2={W} y1={y} y2={y} />}
                   {mark && <text className={'emark m-' + mark.toLowerCase()} x="12" y={y + ROW_H / 2}>{mark}{c.pk && fkIds.has(c.id) ? '·FK' : ''}</text>}
-                  <text className="ecol" x="52" y={y + ROW_H / 2}>{cut(c.name, 18)}{!(c.nn || c.pk) ? '?' : ''}</text>
-                  <text className="etype" x={TABLE_W - 12} y={y + ROW_H / 2}>{cut(c.type, 14)}</text>
+                  <text className="ecol" x="52" y={y + ROW_H / 2}>{cut(c.name, colMax)}{!(c.nn || c.pk) ? '?' : ''}</text>
+                  <text className="etype" x={W - 12} y={y + ROW_H / 2}>{cut(c.type, 14)}</text>
                 </g>
               )
             })}
           </g>
-        ))}
+          )
+        })}
         {rels.map((rel) => {
           const g = relationPath(rel)
           const lw = rel.cols.length > 1 ? 50 : 38

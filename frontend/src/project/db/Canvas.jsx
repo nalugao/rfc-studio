@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, pkCols, relationPath, relations, rowY, tableHeight } from '../../lib/schema.js'
+import { HEAD_H, ROW_H, TABLE_MAX_W, TABLE_MIN_W, findCol, fitWidth, makeRoom, tableWidth, findTable, guessRelation, newColumn, pkCols, relationPath, relations, rowY, tableHeight } from '../../lib/schema.js'
 import { byId } from '../listOps.js'
 
 /** Botões de cada linha: liga e desliga direto no card. */
@@ -12,7 +12,7 @@ const ZSTEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 const clampZ = (z) => Math.min(2, Math.max(0.25, z))
 
 /** Canvas do banco: tabelas arrastáveis, linhas de relacionamento, zoom e edição direta no card. */
-export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOpenRelation, zoom, setZoom, issues = [], onFix }) {
+export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOpenRelation, zoom, setZoom, issues = [], onFix, onDuplicate }) {
   const wrapRef = useRef(null)
   const boardRef = useRef(null)
   const drag = useRef(null)
@@ -65,7 +65,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
     if (!schema.tables.length) return zoomTo(1)
     const x0 = Math.min(...schema.tables.map((t) => t.x))
     const y0 = Math.min(...schema.tables.map((t) => t.y))
-    const x1 = Math.max(...schema.tables.map((t) => t.x + TABLE_W))
+    const x1 = Math.max(...schema.tables.map((t) => t.x + tableWidth(t)))
     const y1 = Math.max(...schema.tables.map((t) => t.y + tableHeight(t)))
     const el = wrapRef.current
     const nz = clampZ(Math.min(1.5, (el.clientWidth - 40) / (x1 - x0 + 40), (el.clientHeight - 40) / (y1 - y0 + 60)))
@@ -74,7 +74,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
   }
 
   /* ---------- tamanho do quadro ---------- */
-  const maxX = Math.max(0, ...schema.tables.map((t) => t.x + TABLE_W))
+  const maxX = Math.max(0, ...schema.tables.map((t) => t.x + tableWidth(t)))
   const maxY = Math.max(0, ...schema.tables.map((t) => t.y + tableHeight(t)))
   const bw = Math.max(maxX + 400, wrapSize.w / zoom)
   const bh = Math.max(maxY + 300, wrapSize.h / zoom)
@@ -94,6 +94,29 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
     edit((c) => { const t = findTable(c.schema, d.id); t.x = x; t.y = y }, d.key)
   }
   const endDrag = () => (drag.current = null)
+
+  /* ---------- largura da tabela (alça na borda direita) ---------- */
+  const resize = useRef(null)
+  const startResize = (e, t) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    onSelect(t.id)
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    resize.current = { id: t.id, sx: e.clientX, ow: tableWidth(t), key: 'width:' + t.id + ':' + Date.now() }
+  }
+  const moveResize = (e) => {
+    const r = resize.current
+    if (!r) return
+    const w = Math.min(TABLE_MAX_W, Math.max(TABLE_MIN_W, Math.round(r.ow + (e.clientX - r.sx) / zoom)))
+    edit((c) => { findTable(c.schema, r.id).w = w }, r.key)
+  }
+  const endResize = () => {
+    const r = resize.current
+    resize.current = null
+    if (r) edit((c) => makeRoom(c.schema, r.id), r.key)
+  }
+  const fitToContent = (t) => edit((c) => { const x = findTable(c.schema, t.id); x.w = fitWidth(x); makeRoom(c.schema, t.id) })
 
   /* ---------- arrastar para relacionar ---------- */
   const boardPoint = (e) => {
@@ -252,7 +275,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
   let tmp = null
   if (link) {
     const t = findTable(schema, link.tid)
-    const ax = t.x + TABLE_W
+    const ax = t.x + tableWidth(t)
     const ay = rowY(t, link.cid)
     const k = Math.max(40, Math.abs(link.mx - ax) / 2)
     tmp = <g><path className="ln tmp" d={`M${ax} ${ay}C${ax + k} ${ay} ${link.mx - k} ${link.my} ${link.mx} ${link.my}`} /><circle cx={link.mx} cy={link.my} r="5" className="tmp-dot" /></g>
@@ -295,10 +318,32 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                 key={t.id}
                 data-t={t.id}
                 className={'tbl' + (t.id === sel ? ' on' : '') + (link?.tid === t.id ? ' src' : '') + (link?.over?.tid === t.id ? ' drop' : '')}
-                style={{ left: t.x, top: t.y, width: TABLE_W }}
+                style={{ left: t.x, top: t.y, width: tableWidth(t) }}
               >
+                <span
+                  className="rsz"
+                  title="Arraste para mudar a largura · duplo clique ajusta ao conteúdo"
+                  aria-hidden="true"
+                  onPointerDown={(e) => startResize(e, t)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  onPointerCancel={endResize}
+                  onDoubleClick={(e) => { e.stopPropagation(); fitToContent(t) }}
+                />
                 <div className="th" style={{ height: HEAD_H }} onPointerDown={(e) => startDrag(e, t)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-                  <span>{t.name || 'sem_nome'}</span>
+                  <span className="tnm">{t.name || "sem_nome"}</span>
+                  {onDuplicate && (
+                    <button
+                      type="button"
+                      className="tdup"
+                      title="Duplicar tabela (Ctrl+D)"
+                      aria-label={`Duplicar ${t.name}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.stopPropagation(); onDuplicate(t.id) }}
+                    >
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M11 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6.5A1.5 1.5 0 0 0 3 11h.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+                    </button>
+                  )}
                   <small>{t.jn ? 'N:N' : `${pkCols(t).length > 1 ? 'PK composta · ' : ''}${t.cols.length} col`}</small>
                 </div>
                 {t.cols.map((c) => {
