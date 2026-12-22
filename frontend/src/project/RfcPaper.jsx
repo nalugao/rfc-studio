@@ -1,8 +1,9 @@
 import { fmtDate, lines } from '../lib/ids.js'
 import { KIND } from '../lib/model.js'
 import { errorById, statusClass } from '../lib/errors.js'
-import { relations } from '../lib/schema.js'
-import { byCode, relationText, stripNumber } from '../lib/markdown.js'
+import { findCol, keyName, relations } from '../lib/schema.js'
+import { DELETE_TEXT, byCode, fkText, relationSentence, stripNumber } from '../lib/markdown.js'
+import { ErdDiagram } from './ErdDiagram.jsx'
 import { tablesText } from '../lib/usage.js'
 import { SequenceDiagram } from './flows/SequenceDiagram.jsx'
 
@@ -15,6 +16,7 @@ const Paras = ({ text }) => {
 export function RfcPaper({ name, content: c }) {
   const r = c.rfc
   const rels = relations(c.schema)
+  const keys = c.schema.tables.flatMap((t) => (t.keys || []).map((k) => ({ id: k.id, kind: k.kind, table: t.name, name: keyName(t, k), cols: k.cols.map((x) => (findCol(t, x.c)?.name || '?') + (x.desc ? ' DESC' : '')).join(', ') })))
   return (
     <article className="paper">
       <h1>RFC — {name}</h1>
@@ -88,26 +90,31 @@ export function RfcPaper({ name, content: c }) {
       <h3>Banco de dados</h3>
       {c.schema.tables.length ? (
         <>
-          <div className="erd">
-            {c.schema.tables.map((t) => (
-              <div className="erc" key={t.id}>
-                <b>{t.name}</b>
-                <ul>
-                  {t.cols.map((col) => (
-                    <li key={col.id}>
-                      <span className="k">{col.pk && <i className="pk">PK</i>}{col.ref && <i className="fk">FK</i>}{!col.pk && col.uq && <i className="fk">UK</i>}</span>
-                      <code>{col.name}</code>
-                      <em>{col.type}</em>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <ErdDiagram schema={c.schema} />
           {rels.length > 0 && (
             <>
-              <p><b>Relacionamentos:</b></p>
-              <ul>{rels.map((x) => <li key={x.c.id}>{relationText(x)}</li>)}</ul>
+              <h4>Relacionamentos</h4>
+              <div className="scroll">
+                <table className="rels">
+                  <thead><tr><th>Relação</th><th>Chave estrangeira</th><th>Tipo</th><th>Ao apagar o registro pai</th></tr></thead>
+                  <tbody>
+                    {rels.map((x) => (
+                      <tr key={x.key}>
+                        <td>{relationSentence(x)}</td>
+                        <td><code>{fkText(x)}</code></td>
+                        <td>{x.one ? '1:1' : '1:N'}{x.cols.length > 1 ? ` · ${x.cols.length} colunas` : ''}</td>
+                        <td>{DELETE_TEXT[x.c.del] || x.c.del}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          {keys.length > 0 && (
+            <>
+              <h4>Chaves e índices</h4>
+              <ul>{keys.map((k) => <li key={k.id}>{k.kind === 'uq' ? 'UNIQUE' : 'Índice'} <code>{k.name}</code> em {k.table} ({k.cols})</li>)}</ul>
             </>
           )}
         </>

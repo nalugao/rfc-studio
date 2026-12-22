@@ -1,6 +1,6 @@
 import { fmtDate, lines } from './ids.js'
 import { KIND } from './model.js'
-import { DIALECTS, genMermaid, genSQL, relations } from './schema.js'
+import { DIALECTS, findCol, genMermaid, genSQL, keyName, relations } from './schema.js'
 import { tablesText } from './usage.js'
 import { seqMermaid } from './sequence.js'
 import { errorById } from './errors.js'
@@ -13,6 +13,12 @@ export const outText = (content, o) => {
 const names = (cols) => (cols.length === 1 ? cols[0].name : `(${cols.map((x) => x.name).join(', ')})`)
 export const relationText = ({ t, c, cols, r, rcs, one, required }) =>
   `${t.name}.${names(cols)} → ${r.name}.${names(rcs)} · ${one ? '1:1' : 'N:1'} · ${required ? 'obrigatório' : 'opcional'}${c.del !== 'NO ACTION' ? ' · ON DELETE ' + c.del : ''}`
+
+/** A relação em português, do jeito que se lê numa RFC. */
+export const relationSentence = ({ t, r, one, required }) =>
+  `Cada ${t.name} ${required ? 'pertence a um' : 'pode pertencer a um'} ${r.name}; cada ${r.name} tem ${one ? 'no máximo um' : 'vários'} ${t.name}.`
+export const fkText = ({ t, cols, r, rcs }) => `${t.name}.${names(cols)} → ${r.name}.${names(rcs)}`
+export const DELETE_TEXT = { 'NO ACTION': 'Bloqueia (NO ACTION)', RESTRICT: 'Bloqueia (RESTRICT)', CASCADE: 'Apaga junto (CASCADE)', 'SET NULL': 'Esvazia a FK (SET NULL)' }
 
 const stripNumber = (l) => l.replace(/^\d+[.)]\s*/, '')
 const byCode = (a, b) => a.code.localeCompare(b.code)
@@ -47,7 +53,13 @@ export function toMarkdown(name, content) {
   if (content.schema.tables.length) {
     L.push('```mermaid', genMermaid(content.schema).trimEnd(), '```', '')
     const rels = relations(content.schema)
-    if (rels.length) { L.push('**Relacionamentos:**', ''); rels.forEach((x) => L.push('- ' + relationText(x))); L.push('') }
+    if (rels.length) {
+      L.push('**Relacionamentos:**', '', '| Relação | Chave estrangeira | Tipo | Ao apagar o registro pai |', '|---|---|---|---|')
+      rels.forEach((x) => L.push(`| ${cell(relationSentence(x))} | \`${cell(fkText(x))}\` | ${x.one ? '1:1' : '1:N'} | ${DELETE_TEXT[x.c.del] || x.c.del} |`))
+      L.push('')
+    }
+    const keys = content.schema.tables.flatMap((t) => (t.keys || []).map((k) => `${k.kind === 'uq' ? 'UNIQUE' : 'Índice'} \`${keyName(t, k)}\` em ${t.name} (${k.cols.map((x) => (findCol(t, x.c)?.name || '?') + (x.desc ? ' DESC' : '')).join(', ')})`))
+    if (keys.length) { L.push('**Chaves e índices:**', ''); keys.forEach((k) => L.push('- ' + k)); L.push('') }
     L.push(`<details><summary>SQL (${DIALECTS[content.schema.dialect]})</summary>`, '', '```sql', genSQL(content.schema, name), '```', '', '</details>', '')
   }
 

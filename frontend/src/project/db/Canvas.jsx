@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, pkCols, relations, rowY, tableHeight } from '../../lib/schema.js'
+import { HEAD_H, ROW_H, TABLE_W, findCol, findTable, guessRelation, newColumn, pkCols, relationPath, relations, rowY, tableHeight } from '../../lib/schema.js'
 import { byId } from '../listOps.js'
 
 /** Botões de cada linha: liga e desliga direto no card. */
@@ -204,30 +204,14 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
   const lines = []
   const labels = []
   const rels = relations(schema)
-  const avgY = (tb, cols) => cols.reduce((a, x) => a + rowY(tb, x.id), 0) / cols.length
-  for (const { key, t, c, cols, r, rcs, one, required } of rels) {
-    const ay = avgY(t, cols)
-    const by = avgY(r, rcs)
-    const a = { l: t.x, r: t.x + TABLE_W }
-    const b = { l: r.x, r: r.x + TABLE_W }
-    let x1, x2, d1, d2
-    if (t.id !== r.id && a.r + 30 < b.l) [x1, x2, d1, d2] = [a.r, b.l, 1, -1]
-    else if (t.id !== r.id && b.r + 30 < a.l) [x1, x2, d1, d2] = [a.l, b.r, -1, 1]
-    else [x1, x2, d1, d2] = [a.r, b.r, 1, 1]
-    const k = Math.max(46, Math.abs(x2 - x1) / 2)
+  for (const rel of rels) {
+    const { key, t, c, cols, r, one, required } = rel
+    const g = relationPath(rel)
     const hot = sel && (t.id === sel || r.id === sel) ? ' hot' : ''
-    let d = `M${x1} ${ay}C${x1 + d1 * k} ${ay} ${x2 + d2 * k} ${by} ${x2} ${by}`
-    d += one ? `M${x1 + d1 * 10} ${ay - 7}V${ay + 7}` : `M${x1 + d1 * 14} ${ay}L${x1} ${ay - 7}M${x1 + d1 * 14} ${ay}L${x1} ${ay + 7}`
-    const circles = [<circle key="c1" className={'lc' + hot} cx={x1 + d1 * 21} cy={ay} r="4" />]
-    if (required) d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}M${x2 + d2 * 13} ${by - 7}V${by + 7}`
-    else {
-      d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}`
-      circles.push(<circle key="c2" className={'lc' + hot} cx={x2 + d2 * 17} cy={by} r="4" />)
-    }
-    const mx = (4 * x1 + 4 * x2 + 3 * k * (d1 + d2)) / 8
-    const my = (ay + by) / 2
+    const { d, mx, my } = g
+    const circles = g.circles.map((q, n) => <circle key={'c' + n} className={'lc' + hot} cx={q.cx} cy={q.cy} r="4" />)
     lines.push(<g key={key}><path className={'ln' + hot} d={d} />{circles}</g>)
-    const txt = (one ? '1:1' : '1:N') + (cols.length > 1 ? `·${cols.length}` : '')
+    const txt = g.label
     const lw = cols.length > 1 ? 50 : 38
     labels.push(
       <g key={'l' + key} className={'lb' + hot} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onOpenRelation({ mode: 'edit', tid: t.id, cid: c.id, type: one ? '11' : '1N', req: required, del: c.del }) }}>

@@ -91,6 +91,33 @@ export function clearBrokenRefs(schema) {
   pruneKeys(schema)
 }
 
+/**
+ * Geometria da linha de um relacionamento (pé de galinha), usada pelo canvas e pelo diagrama do documento.
+ * Devolve o caminho SVG, os círculos (opcionalidade) e o ponto do rótulo.
+ */
+export function relationPath({ t, r, cols, rcs, one, required }) {
+  const avgY = (tb, cs) => cs.reduce((a, x) => a + rowY(tb, x.id), 0) / cs.length
+  const ay = avgY(t, cols)
+  const by = avgY(r, rcs)
+  const a = { l: t.x, r: t.x + TABLE_W }
+  const b = { l: r.x, r: r.x + TABLE_W }
+  let x1, x2, d1, d2
+  if (t.id !== r.id && a.r + 30 < b.l) [x1, x2, d1, d2] = [a.r, b.l, 1, -1]
+  else if (t.id !== r.id && b.r + 30 < a.l) [x1, x2, d1, d2] = [a.l, b.r, -1, 1]
+  else [x1, x2, d1, d2] = [a.r, b.r, 1, 1]
+  const k = Math.max(46, Math.abs(x2 - x1) / 2)
+  let d = `M${x1} ${ay}C${x1 + d1 * k} ${ay} ${x2 + d2 * k} ${by} ${x2} ${by}`
+  d += one ? `M${x1 + d1 * 10} ${ay - 7}V${ay + 7}` : `M${x1 + d1 * 14} ${ay}L${x1} ${ay - 7}M${x1 + d1 * 14} ${ay}L${x1} ${ay + 7}`
+  const circles = [{ cx: x1 + d1 * 21, cy: ay }]
+  if (required) d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}M${x2 + d2 * 13} ${by - 7}V${by + 7}`
+  else {
+    d += `M${x2 + d2 * 8} ${by - 7}V${by + 7}`
+    circles.push({ cx: x2 + d2 * 17, cy: by })
+  }
+  const label = (one ? '1:1' : '1:N') + (cols.length > 1 ? `·${cols.length}` : '')
+  return { d, circles, mx: (4 * x1 + 4 * x2 + 3 * k * (d1 + d2)) / 8, my: (ay + by) / 2, label, x1, x2, d1, d2, k }
+}
+
 export function relations(schema) {
   const out = []
   for (const t of schema.tables) {
