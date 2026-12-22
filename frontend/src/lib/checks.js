@@ -1,5 +1,5 @@
 import { errorById, inGeneralRules, usesOf } from './errors.js'
-import { relationIssue, relations } from './schema.js'
+import { defaultLiteral, relationIssue, relations } from './schema.js'
 
 /**
  * Pendências antes do código. Cada item diz em qual aba resolver.
@@ -15,6 +15,12 @@ export function checks(content) {
   if (!r.challenge.what.trim()) add('contexto', 'Defina o principal desafio')
   if (!content.schema.tables.length) add('banco', 'Modele as tabelas do banco')
   for (const t of content.schema.tables) if (!t.cols.some((c) => c.pk)) add('banco', `Tabela ${t.name} sem chave primária`)
+  for (const t of content.schema.tables) {
+    for (const c of t.cols) {
+      const d = defaultLiteral(c)
+      if (c.values?.length && d !== null && !c.values.includes(d)) add('banco', `${t.name}.${c.name}: o DEFAULT '${d}' não está nos valores permitidos (${c.values.join(', ')})`)
+    }
+  }
   for (const rel of relations(content.schema)) {
     const issue = relationIssue(rel)
     if (issue) add('banco', issue.msg, issue.fixable ? { tid: rel.t.id, cid: rel.c.id } : null)

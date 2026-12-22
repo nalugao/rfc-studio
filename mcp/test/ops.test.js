@@ -73,3 +73,18 @@ test('mensagens de erro dizem o que existe', () => {
   assert.throws(() => ops.endpoint(c, 'pedidos'), /MÉTODO \/caminho/)
   assert.throws(() => ops.updateContext(c, {}), /Nada para mudar/)
 })
+
+test('valores permitidos e regras CHECK por nome', () => {
+  const c = normContent({})
+  ops.saveTable(c, { name: 'suspect', columns: [{ name: 'id', type: 'BIGSERIAL', pk: true }, { name: 'name', type: 'VARCHAR(150)' }, { name: 'description', type: 'TEXT' }, { name: 'identification_status', type: 'VARCHAR(20)', notNull: true, allowedValues: ['UNIDENTIFIED', 'IDENTIFIED', 'UNIDENTIFIED'] }] })
+  assert.match(ops.saveCheck(c, { table: 'suspect', expression: 'name IS NOT NULL OR description IS NOT NULL' }), /ck_suspect_1/)
+  assert.throws(() => ops.saveCheck(c, { table: 'suspect', expression: '1=1; drop table x' }), /ponto e vírgula/)
+  const sql = genSQL(c.schema)
+  assert.match(sql, /CHECK \(identification_status IN \('UNIDENTIFIED', 'IDENTIFIED'\)\)/)
+  assert.match(sql, /CONSTRAINT ck_suspect_1 CHECK \(name IS NOT NULL OR description IS NOT NULL\)/)
+  const s = ops.summary('x', c)
+  assert.deepEqual(s.database.tables[0].checks, ['ck_suspect_1: name IS NOT NULL OR description IS NOT NULL'])
+  assert.ok(s.database.tables[0].columns[3].endsWith('IN (UNIDENTIFIED, IDENTIFIED)'))
+  ops.removeCheck(c, { table: 'suspect', name: 'ck_suspect_1' })
+  assert.equal(c.schema.tables[0].checks.length, 0)
+})

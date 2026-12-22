@@ -382,7 +382,7 @@ export function Canvas({ schema, edit, sel, onSelect, onNewTable, onLayout, onOp
                       {editing === 'type' ? (
                         <InlineInput value={c.type} label="Tipo da coluna" list="sql-types" type onCommit={commitInline} onCancel={() => setInline(null)} />
                       ) : (
-                        <span className="ty" title="Clique para mudar o tipo" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'type' }) }}>{c.type}</span>
+                        <span className="ty" title={c.values?.length ? `Valores permitidos: ${c.values.join(', ')}\nClique para mudar o tipo` : 'Clique para mudar o tipo'} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); onSelect(t.id); setInline({ tid: t.id, cid: c.id, field: 'type' }) }}>{c.type}</span>
                       )}
                       <span className="hd" title="Arraste até outra tabela para relacionar" onPointerDown={(e) => startLink(e, t, c)} onPointerMove={moveLink} onPointerUp={endLink} onPointerCancel={() => setLink(null)} />
                     </div>

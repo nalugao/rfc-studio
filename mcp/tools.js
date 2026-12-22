@@ -29,6 +29,7 @@ const column = z.object({
   default: z.string().nullable().optional().describe('Expressão SQL do DEFAULT, ex.: now(); null tira'),
   note: z.string().optional(),
   from: z.string().optional().describe('Nome atual, quando for para renomear a coluna'),
+  allowedValues: z.array(z.string()).optional().describe('Valores permitidos (gera CHECK coluna IN (...)); [] tira a restrição'),
 })
 
 export function buildServer(McpServer, api) {
@@ -191,6 +192,14 @@ export function buildServer(McpServer, api) {
   tool('remover_chave', 'Remover UNIQUE ou índice', 'Remove pelo nome (como aparece em abrir_projeto).', {
     project: projectArg, table: z.string(), name: z.string(),
   }, ({ project, ...a }) => mutate(project, (c) => ops.removeKey(c, a)))
+
+  tool('salvar_regra', 'Regra CHECK', 'Cria (ou atualiza pelo nome) uma regra CHECK da tabela, uma condição SQL que toda linha cumpre, ex.: "name IS NOT NULL OR description IS NOT NULL". Para limitar uma coluna a uma lista de valores, use allowedValues na coluna (salvar_tabela).', {
+    project: projectArg, table: z.string(), expression: z.string(), name: z.string().optional(),
+  }, ({ project, ...a }) => mutate(project, (c) => ops.saveCheck(c, a)))
+
+  tool('remover_regra', 'Remover regra CHECK', 'Remove a regra pelo nome (como aparece em abrir_projeto).', {
+    project: projectArg, table: z.string(), name: z.string(),
+  }, ({ project, ...a }) => mutate(project, (c) => ops.removeCheck(c, a)))
 
   tool('organizar_tabelas', 'Organizar tabelas', 'Distribui as tabelas em grade no canvas do app.', { project: projectArg },
     ({ project }) => mutate(project, (c) => ops.layout(c)))

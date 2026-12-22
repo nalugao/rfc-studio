@@ -20,6 +20,7 @@ export function normColumn(c) {
     ai: !!c.ai,
     def: str(c.def),
     note: str(c.note),
+    values: [...new Set(arr(c.values).map((v) => String(v ?? '').trim()).filter(Boolean))],
     del: DELETE_RULES.includes(c.del) ? c.del : 'NO ACTION',
     ref: c.ref && c.ref.t && c.ref.c ? { t: String(c.ref.t), c: String(c.ref.c), ...(c.ref.g ? { g: String(c.ref.g) } : {}) } : null,
   }
@@ -37,6 +38,7 @@ export function normSchema(s = {}) {
       y: Number(t.y) || 40 + i * 30,
       ...(Number(t.w) >= 220 && Number(t.w) <= 640 ? { w: Math.round(Number(t.w)) } : {}),
       cols: arr(t.cols).map(normColumn),
+      checks: arr(t.checks).filter((k) => k && str(k.expr).trim()).map((k) => ({ id: str(k.id) || nid('k'), name: str(k.name).trim(), expr: str(k.expr).trim() })),
       keys: arr(t.keys)
         .map((k) => ({
           id: str(k.id) || nid('k'),

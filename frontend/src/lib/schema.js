@@ -52,6 +52,7 @@ export function duplicateTable(schema, tid) {
   copy.cols.forEach((c) => { const n = nid('c'); map[c.id] = n; c.id = n })
   copy.cols.forEach((c) => { if (c.ref && c.ref.t === t.id) c.ref = { ...c.ref, t: copy.id, c: map[c.ref.c] } })
   copy.keys = (copy.keys || []).map((k) => ({ ...k, id: nid('k'), cols: k.cols.map((x) => ({ ...x, c: map[x.c] })) }))
+  copy.checks = (copy.checks || []).map((k) => ({ ...k, id: nid('k'), name: '' }))
   const w = tableWidth(t)
   const h = tableHeight(t)
   const hits = (x, y) => schema.tables.some((o) => x < o.x + tableWidth(o) + 20 && x + w + 20 > o.x && y < o.y + tableHeight(o) + 20 && y + h + 20 > o.y)
@@ -105,6 +106,39 @@ export function parentKey(t) {
 }
 /** 1:1 quando a FK (com todas as suas colunas) é única na tabela filha. */
 export const is11 = (t, c) => isUniqueSet(t, groupCols(t, c).map((x) => x.id))
+
+/* ---------- CHECK ----------
+ * c.values = ['A', 'B'] → CHECK (c IN ('A', 'B')), com nome ck_<tabela>_<coluna>.
+ * t.checks = [{ id, name, expr }] → CONSTRAINT nome CHECK (expr), para regras entre colunas.
+ */
+export const sqlString = (v) => `'${String(v).replace(/'/g, "''")}'`
+export const valuesCheckName = (t, c) => ident('ck_' + t.name + '_' + c.name)
+export const checkName = (t, k) => k.name || ident('ck_' + t.name + '_' + ((t.checks || []).indexOf(k) + 1))
+/** O DEFAULT da coluna, sem aspas, quando é um texto literal ('X'); senão null. */
+export function defaultLiteral(c) {
+  const m = (c.def || '').trim().match(/^'((?:[^']|'')*)'(?:::[\w ]+)?$/)
+  return m ? m[1].replace(/''/g, "'") : null
+}
+
+/**
+ * Lê uma expressão de CHECK do tipo "coluna IN ('A', 'B')" (também no formato do pg_dump,
+ * "((col)::text = ANY ((ARRAY['A'::character varying, ...])::text[]))"). Devolve { col, values } ou null.
+ */
+export function parseInCheck(expr) {
+  const s = String(expr).replace(/::[a-z_ ]+(\[\])?/gi, '').trim()
+  const list = (body) => {
+    const vals = []
+    const re = /'((?:[^']|'')*)'/g
+    let m
+    while ((m = re.exec(body))) vals.push(m[1].replace(/''/g, "'"))
+    return body.replace(re, '').replace(/[\s,]/g, '') ? null : vals
+  }
+  let m = s.match(/^\(*\s*("?[A-Za-z_]\w*"?)\s*\)*\s+in\s*\(([^()]*)\)\s*\)*$/i)
+  if (m) { const v = list(m[2]); return v && v.length ? { col: m[1].replace(/"/g, ''), values: v } : null }
+  m = s.match(/^\(*\s*("?[A-Za-z_]\w*"?)\s*\)*\s*=\s*any\s*\(+\s*array\s*\[([^\]]*)\]\s*\)*\s*$/i)
+  if (m) { const v = list(m[2]); return v && v.length ? { col: m[1].replace(/"/g, ''), values: v } : null }
+  return null
+}
 
 export function keyName(t, k) {
   if (k.name) return k.name
@@ -432,6 +466,8 @@ export function genSQL(schema, title = '') {
       lines.push(s)
     }
     if (pks.length && !pkInline) lines.push(`  PRIMARY KEY (${pks.map((c) => Q(c.name)).join(', ')})`)
+    for (const c of t.cols) if (c.values?.length) lines.push(`  CONSTRAINT ${Q(valuesCheckName(t, c))} CHECK (${Q(c.name)} IN (${c.values.map(sqlString).join(', ')}))`)
+    for (const k of t.checks || []) if (k.expr) lines.push(`  CONSTRAINT ${Q(checkName(t, k))} CHECK (${k.expr})`)
     const keyCols = (k) => k.cols.map((x) => ({ c: findCol(t, x.c), desc: x.desc })).filter((x) => x.c)
     for (const k of t.keys || []) {
       const kc = keyCols(k)
@@ -496,6 +532,20 @@ const lastName = (s) => { const p = s.trim().split('.'); return unq(p[p.length -
 const ID = '([`"\\[\\]\\w.]+)'
 const names = (s) => s.split(',').map((x) => unq(x.trim().split(/\s+/)[0])).filter(Boolean)
 
+/** Texto dentro dos parênteses que abrem em s[open], respeitando aninhamento e strings; null se não fechar. */
+function inner(s, open) {
+  if (s[open] !== '(') return null
+  let d = 0
+  let q = false
+  for (let j = open; j < s.length; j++) {
+    const ch = s[j]
+    if (ch === "'") q = !q
+    else if (!q && ch === '(') d++
+    else if (!q && ch === ')' && --d === 0) return s.slice(open + 1, j)
+  }
+  return null
+}
+
 export function parseSQL(src) {
   src = src.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
   const tables = [], by = {}, pend = []
@@ -507,7 +557,8 @@ export function parseSQL(src) {
     for (; j < src.length && d; j++) { if (src[j] === '(') d++; else if (src[j] === ')') d-- }
     const body = src.slice(i, j - 1)
     re.lastIndex = j
-    const t = { id: nid('t'), name: lastName(m[1]), jn: false, x: 0, y: 0, cols: [], keys: [] }
+    const t = { id: nid('t'), name: lastName(m[1]), jn: false, x: 0, y: 0, cols: [], keys: [], checks: [] }
+    const rawChecks = [] // [{ name, expr }] processados depois das colunas
     tables.push(t)
     by[t.name.toLowerCase()] = t
     const find = (n) => t.cols.find((c) => c.name.toLowerCase() === unq(n).toLowerCase())
@@ -518,12 +569,23 @@ export function parseSQL(src) {
       if ((mm = p.match(/^(?:constraint\s+\S+\s+)?primary\s+key\s*\(([^)]*)\)/i))) { mm[1].split(',').forEach((n) => { const c = find(n); if (c) { c.pk = true; c.nn = true } }); continue }
       if ((mm = p.match(new RegExp('^(?:constraint\\s+\\S+\\s+)?foreign\\s+key\\s*\\(([^)]*)\\)\\s*references\\s+' + ID + '\\s*\\(([^)]*)\\)([\\s\\S]*)$', 'i')))) { pend.push([t, names(mm[1]), lastName(mm[2]), names(mm[3]), mm[4]]); continue }
       if ((mm = p.match(/^(?:constraint\s+\S+\s+)?unique\s*(?:key|index)?\s*\S*?\s*\(([^)]*)\)/i))) { const cs = names(mm[1]).map(find); if (cs.every(Boolean)) setUnique(t, cs.map((c) => c.id), true); continue }
+      if ((mm = p.match(/^(?:constraint\s+(\S+)\s+)?check\s*\(/i))) { const e = inner(p, p.indexOf('(', mm[0].length - 1)); if (e != null) rawChecks.push({ name: mm[1] ? unq(mm[1]) : '', expr: e }); continue }
       if (/^(key|index|check|constraint|fulltext|spatial|exclude|like)\b/i.test(p)) continue
       const cm = p.match(/^(`[^`]+`|"[^"]+"|\[[^\]]+\]|\S+)\s+([\s\S]*)$/)
       if (!cm) continue
       const tm = cm[2].match(/^([a-z_][\w]*(?:\s+(?:varying|precision|unsigned))?(?:\s*\([^)]*\))?(?:\s+with(?:out)?\s+time\s+zone)?)([\s\S]*)$/i)
       let type = tm ? tm[1] : 'TEXT'
-      const rest = tm ? tm[2] : cm[2]
+      let rest = tm ? tm[2] : cm[2]
+      // CHECK na própria coluna: tira da linha antes de ler NOT NULL, UNIQUE etc. (a expressão pode ter "IS NOT NULL")
+      const ck = rest.match(/(?:constraint\s+(\S+)\s+)?check\s*\(/i)
+      if (ck) {
+        const open = ck.index + ck[0].length - 1
+        const e = inner(rest, open)
+        if (e != null) {
+          rawChecks.push({ name: ck[1] ? unq(ck[1]) : '', expr: e })
+          rest = rest.slice(0, ck.index) + rest.slice(open + e.length + 2)
+        }
+      }
       type = type.replace(/\s+/g, ' ').replace(/\s*\(\s*/, '(').replace(/\s*,\s*/g, ',').toUpperCase()
         .replace(/^CHARACTER VARYING/, 'VARCHAR').replace(/^TIMESTAMP WITH TIME ZONE/, 'TIMESTAMPTZ').replace(/^TIMESTAMP WITHOUT TIME ZONE/, 'TIMESTAMP').replace(/^INTEGER$/, 'INT')
       const c = newColumn(unq(cm[1]), type)
@@ -536,6 +598,13 @@ export function parseSQL(src) {
       const rm = rest.match(new RegExp('references\\s+' + ID + '\\s*(?:\\(([^)]*)\\))?([\\s\\S]*)', 'i'))
       t.cols.push(c)
       if (rm) pend.push([t, [c.name], lastName(rm[1]), rm[2] ? names(rm[2]) : [], rm[3] || ''])
+    }
+    // "coluna IN (...)" vira valores permitidos da coluna; o resto vira regra da tabela
+    for (const k of rawChecks) {
+      const vin = parseInCheck(k.expr)
+      const col = vin && find(vin.col)
+      if (col && !col.values?.length) col.values = vin.values
+      else t.checks.push({ id: nid('k'), name: k.name, expr: k.expr.replace(/\s+/g, ' ').trim() })
     }
   }
   const are = new RegExp('alter\\s+table\\s+(?:only\\s+)?(?:if\\s+exists\\s+)?' + ID + '\\s+add\\s+(?:constraint\\s+\\S+\\s+)?foreign\\s+key\\s*\\(([^)]*)\\)\\s*references\\s+' + ID + '\\s*\\(([^)]*)\\)([^;]*)', 'gi')

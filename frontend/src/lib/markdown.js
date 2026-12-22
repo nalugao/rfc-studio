@@ -1,6 +1,6 @@
 import { fmtDate, lines } from './ids.js'
 import { KIND } from './model.js'
-import { DIALECTS, findCol, genMermaid, genSQL, keyName, relations } from './schema.js'
+import { DIALECTS, checkName, findCol, genMermaid, genSQL, keyName, relations } from './schema.js'
 import { tablesText } from './usage.js'
 import { seqMermaid } from './sequence.js'
 import { errorById } from './errors.js'
@@ -59,6 +59,11 @@ export function toMarkdown(name, content) {
       L.push('')
     }
     const keys = content.schema.tables.flatMap((t) => (t.keys || []).map((k) => `${k.kind === 'uq' ? 'UNIQUE' : 'Índice'} \`${keyName(t, k)}\` em ${t.name} (${k.cols.map((x) => (findCol(t, x.c)?.name || '?') + (x.desc ? ' DESC' : '')).join(', ')})`))
+    const rules = content.schema.tables.flatMap((t) => [
+      ...t.cols.filter((c) => c.values?.length).map((c) => `\`${t.name}.${c.name}\` só aceita ${c.values.map((v) => '`' + v + '`').join(', ')}`),
+      ...(t.checks || []).map((k) => `Em \`${t.name}\`: \`${k.expr}\` (${checkName(t, k)})`),
+    ])
+    if (rules.length) { L.push('**Regras dos dados (CHECK):**', ''); rules.forEach((r) => L.push('- ' + r)); L.push('') }
     if (keys.length) { L.push('**Chaves e índices:**', ''); keys.forEach((k) => L.push('- ' + k)); L.push('') }
     L.push(`<details><summary>SQL (${DIALECTS[content.schema.dialect]})</summary>`, '', '```sql', genSQL(content.schema, name), '```', '', '</details>', '')
   }

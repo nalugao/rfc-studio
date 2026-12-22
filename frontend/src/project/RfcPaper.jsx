@@ -1,7 +1,7 @@
 import { fmtDate, lines } from '../lib/ids.js'
 import { KIND } from '../lib/model.js'
 import { errorById, statusClass } from '../lib/errors.js'
-import { findCol, keyName, relations } from '../lib/schema.js'
+import { checkName, findCol, keyName, relations } from '../lib/schema.js'
 import { DELETE_TEXT, byCode, fkText, relationSentence, stripNumber } from '../lib/markdown.js'
 import { ErdDiagram } from './ErdDiagram.jsx'
 import { tablesText } from '../lib/usage.js'
@@ -17,6 +17,10 @@ export function RfcPaper({ name, content: c }) {
   const r = c.rfc
   const rels = relations(c.schema)
   const keys = c.schema.tables.flatMap((t) => (t.keys || []).map((k) => ({ id: k.id, kind: k.kind, table: t.name, name: keyName(t, k), cols: k.cols.map((x) => (findCol(t, x.c)?.name || '?') + (x.desc ? ' DESC' : '')).join(', ') })))
+  const rules = c.schema.tables.flatMap((t) => [
+    ...t.cols.filter((col) => col.values?.length).map((col) => ({ id: col.id, text: <><code>{t.name}.{col.name}</code> só aceita {col.values.map((v, i) => <span key={v}>{i ? ', ' : ''}<code>{v}</code></span>)}</> })),
+    ...(t.checks || []).map((k) => ({ id: k.id, text: <>Em <code>{t.name}</code>: <code>{k.expr}</code> <span className="muted">({checkName(t, k)})</span></> })),
+  ])
   return (
     <article className="paper">
       <h1>RFC — {name}</h1>
@@ -109,6 +113,12 @@ export function RfcPaper({ name, content: c }) {
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+          {rules.length > 0 && (
+            <>
+              <h4>Regras dos dados (CHECK)</h4>
+              <ul>{rules.map((r) => <li key={r.id}>{r.text}</li>)}</ul>
             </>
           )}
           {keys.length > 0 && (

@@ -1,5 +1,6 @@
 import { TABLE_MAX_W, TABLE_MIN_W, TABLE_W, clearRefs, dropRelation, duplicateTable, findTable, fitWidth, makeRoom, newColumn, pruneKeys, relations, tableWidth } from '../../lib/schema.js'
 import { KeysSection } from './KeysSection.jsx'
+import { ChecksSection, ValuesInput } from './ChecksSection.jsx'
 import { OPS, opOf, pruneTableRefs } from '../../lib/usage.js'
 import { nid } from '../../lib/ids.js'
 import { byId, moveUp, removeById } from '../listOps.js'
@@ -129,6 +130,7 @@ export function TablePanel({ schema, endpoints = [], goTab, sel, edit, onSelect,
       </div>
 
       <KeysSection key={t.id} t={t} upd={upd} toast={toast} undoAction={undoAction} />
+      <ChecksSection key={'ck' + t.id} t={t} upd={upd} toast={toast} undoAction={undoAction} />
 
       <h3>Colunas</h3>
       {t.cols.map((c, i) => (
@@ -147,6 +149,9 @@ export function TablePanel({ schema, endpoints = [], goTab, sel, edit, onSelect,
           <div className="r3">
             <input value={c.def} onChange={(e) => setCol(c.id, 'def', e.target.value.trim())} placeholder="DEFAULT" aria-label="Valor padrão" spellCheck={false} />
             <input value={c.note} onChange={(e) => setCol(c.id, 'note', e.target.value)} placeholder="Nota (ex.: vem do catálogo)" aria-label="Nota" />
+          </div>
+          <div className="r4">
+            <ValuesInput values={c.values || []} onChange={(v) => setCol(c.id, 'values', v)} />
           </div>
         </div>
       ))}

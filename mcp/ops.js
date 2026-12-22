@@ -6,7 +6,7 @@
 import { nid } from '../frontend/src/lib/ids.js'
 import { STACKS, STATUSES, METHODS, DELETE_RULES, KIND } from '../frontend/src/lib/model.js'
 import {
-  applyRelation, autoLayout, clearRefs, dropRelation, findCol, groupCols, keyName, newColumn, parentKey,
+  applyRelation, autoLayout, checkName, clearRefs, dropRelation, findCol, groupCols, keyName, newColumn, parentKey,
   pkCols, planRelation, pruneKeys, relations, tableHeight, tableWidth, TABLE_W,
 } from '../frontend/src/lib/schema.js'
 import { nextCode } from '../frontend/src/lib/errors.js'
@@ -92,6 +92,7 @@ export function saveTable(content, { name, renameTo, columns = [], removeColumns
     for (const [k, f] of [['pk', 'pk'], ['notNull', 'nn'], ['unique', 'uq'], ['autoIncrement', 'ai']]) if (spec[k] !== undefined) c[f] = !!spec[k]
     if (spec.default !== undefined) c.def = spec.default === null ? '' : String(spec.default)
     if (spec.note !== undefined) c.note = spec.note
+    if (spec.allowedValues !== undefined) c.values = [...new Set((spec.allowedValues || []).map((v) => String(v).trim()).filter(Boolean))]
     if (c.pk || c.ai) c.nn = true
   }
   for (const n of removeColumns) {
@@ -174,6 +175,26 @@ export function removeKey(content, { table: tn, name }) {
   const k = (t.keys || []).find((x) => norm(keyName(t, x)) === norm(name)) || fail(`Não há UNIQUE ou índice "${name}" em ${t.name}. Existentes: ${(t.keys || []).map((x) => keyName(t, x)).join(', ') || 'nenhum'}.`)
   t.keys = t.keys.filter((x) => x !== k)
   return `${keyName(t, k)} removido de ${t.name}.`
+}
+
+/* ---------- regras CHECK ---------- */
+export function saveCheck(content, { table: tn, expression, name = '' }) {
+  const t = table(content, tn)
+  const expr = String(expression || '').trim() || fail('Informe expression, ex.: "name IS NOT NULL OR description IS NOT NULL".')
+  if (expr.includes(';')) fail('A expressão não pode ter ponto e vírgula.')
+  t.checks = t.checks || []
+  const existing = name && t.checks.find((k) => norm(checkName(t, k)) === norm(name))
+  if (existing) existing.expr = expr
+  else t.checks.push({ id: nid('k'), name: name.trim(), expr })
+  const k = existing || t.checks[t.checks.length - 1]
+  return `Regra ${checkName(t, k)} em ${t.name}: CHECK (${expr}).`
+}
+
+export function removeCheck(content, { table: tn, name }) {
+  const t = table(content, tn)
+  const k = (t.checks || []).find((x) => norm(checkName(t, x)) === norm(name)) || fail(`Não há regra "${name}" em ${t.name}. Regras: ${(t.checks || []).map((x) => checkName(t, x)).join(', ') || 'nenhuma'}.`)
+  t.checks = t.checks.filter((x) => x !== k)
+  return `Regra ${checkName(t, k)} removida de ${t.name}.`
 }
 
 /* ---------- erros ---------- */
@@ -297,7 +318,8 @@ export function summary(name, content) {
       tables: content.schema.tables.map((t) => ({
         name: t.name,
         ...(t.jn ? { junction: true } : {}),
-        columns: t.cols.map((c) => [c.name, c.type, c.pk && 'PK', (c.nn || c.pk) && 'NOT NULL', c.uq && 'UNIQUE', c.ai && 'AUTO', c.def && 'DEFAULT ' + c.def].filter(Boolean).join(' ') + (c.note ? ` — ${c.note}` : '')),
+        columns: t.cols.map((c) => [c.name, c.type, c.pk && 'PK', (c.nn || c.pk) && 'NOT NULL', c.uq && 'UNIQUE', c.ai && 'AUTO', c.def && 'DEFAULT ' + c.def, c.values?.length && `IN (${c.values.join(', ')})`].filter(Boolean).join(' ') + (c.note ? ` — ${c.note}` : '')),
+        ...((t.checks || []).length ? { checks: t.checks.map((k) => `${checkName(t, k)}: ${k.expr}`) } : {}),
         ...(pkCols(t).length > 1 ? { primaryKey: pkCols(t).map((c) => c.name) } : {}),
         ...((t.keys || []).length ? { keys: t.keys.map((k) => `${k.kind === 'uq' ? 'UNIQUE' : 'INDEX'} ${keyName(t, k)} (${k.cols.map((x) => (findCol(t, x.c)?.name || '?') + (x.desc ? ' DESC' : '')).join(', ')})`) } : {}),
       })),

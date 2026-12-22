@@ -634,3 +634,11 @@ kbd { font: 600 12px var(--mono); padding: 1px 6px; border: 1px solid var(--line
 .wctl input[type=range] { flex: 1 1 140px; accent-color: var(--pink); min-height: 0 !important; padding: 0 !important; border: 0 !important; }
 .wval { min-width: 52px; }
 .tbl.on { z-index: 4; }
+.r4 { display: grid; margin-top: 6px; }
+.kk-ck { background: light-dark(#e6f3f7, #1f4d60); color: var(--ink); border: 1px solid var(--line); }
+.ckexpr { font: 12.5px var(--mono); overflow-wrap: anywhere; }
+.warnline { border-left: 3px solid var(--danger); padding: 4px 8px; background: color-mix(in srgb, var(--danger) 7%, var(--card)); border-radius: 0 6px 6px 0; }
+.krow.ck { grid-template-columns: minmax(0, 1fr) auto; }
+.ckhead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.ckhead .kname { margin: 0; }
+.krow.ck .ckexpr { display: block; }

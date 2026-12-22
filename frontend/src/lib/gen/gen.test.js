@@ -147,3 +147,75 @@ describe('abrir espaço ao alargar', () => {
     expect(makeRoom(c.schema, 'a')).toBe(0)
   })
 })
+
+import { genSQL as gsql, parseSQL as psql, parseInCheck } from '../schema.js'
+describe('CHECK: valores permitidos e regras', () => {
+  const suspect = () => normContent({ schema: { dialect: 'pg', tables: [{ id: 's', name: 'suspect', cols: [
+    { id: 's1', name: 'id', type: 'BIGSERIAL', pk: true },
+    { id: 's2', name: 'name', type: 'VARCHAR(150)' },
+    { id: 's3', name: 'description', type: 'TEXT' },
+    { id: 's4', name: 'identification_status', type: 'VARCHAR(20)', nn: true, def: "'UNIDENTIFIED'", values: ['UNIDENTIFIED', 'IDENTIFIED', 'IDENTIFIED', ' '] },
+  ], checks: [{ id: 'k1', name: '', expr: 'name IS NOT NULL OR description IS NOT NULL' }] }] } })
+
+  it('normaliza e gera os dois CHECK no SQL', () => {
+    const c = suspect()
+    expect(c.schema.tables[0].cols[3].values).toEqual(['UNIDENTIFIED', 'IDENTIFIED'])
+    const sql = gsql(c.schema)
+    expect(sql).toContain("CONSTRAINT ck_suspect_identification_status CHECK (identification_status IN ('UNIDENTIFIED', 'IDENTIFIED'))")
+    expect(sql).toContain('CONSTRAINT ck_suspect_1 CHECK (name IS NOT NULL OR description IS NOT NULL)')
+  })
+
+  it('escapa aspas nos valores', () => {
+    const c = suspect()
+    c.schema.tables[0].cols[3].values = ["D'Ávila"]
+    expect(gsql(c.schema)).toContain("IN ('D''Ávila')")
+  })
+
+  it('pendência quando o DEFAULT não está na lista', () => {
+    const c = suspect()
+    expect(checks(c).some((p) => p.msg.includes('DEFAULT'))).toBe(false)
+    c.schema.tables[0].cols[3].def = "'MAYBE'"
+    expect(checks(c).some((p) => p.msg.includes("o DEFAULT 'MAYBE' não está nos valores permitidos"))).toBe(true)
+  })
+
+  it('lê "IN" e o formato do pg_dump', () => {
+    expect(parseInCheck("status IN ('A', 'B')")).toEqual({ col: 'status', values: ['A', 'B'] })
+    expect(parseInCheck("((status)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying])::text[]))")).toEqual({ col: 'status', values: ['A', 'B'] })
+    expect(parseInCheck('name IS NOT NULL OR description IS NOT NULL')).toBe(null)
+    expect(parseInCheck("a IN ('x', b)")).toBe(null)
+  })
+
+  it('importa CHECK de coluna e de tabela sem confundir NOT NULL', () => {
+    const tables = psql(`CREATE TABLE suspect (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(150),
+      description TEXT CHECK (description IS NOT NULL OR true),
+      identification_status VARCHAR(20) NOT NULL DEFAULT 'UNIDENTIFIED' CHECK (identification_status IN ('UNIDENTIFIED', 'IDENTIFIED')),
+      CONSTRAINT ck_nome_ou_descricao CHECK (name IS NOT NULL OR description IS NOT NULL)
+    );`)
+    const t = tables[0]
+    expect(t.cols.map((c) => [c.name, c.nn])).toEqual([['id', true], ['name', false], ['description', false], ['identification_status', true]])
+    expect(t.cols[3].values).toEqual(['UNIDENTIFIED', 'IDENTIFIED'])
+    expect(t.cols[3].def).toBe("'UNIDENTIFIED'")
+    expect(t.checks.map((k) => [k.name, k.expr])).toEqual([['', 'description IS NOT NULL OR true'], ['ck_nome_ou_descricao', 'name IS NOT NULL OR description IS NOT NULL']])
+    const again = psql(gsql({ dialect: 'pg', tables }))
+    expect(again[0].cols[3].values).toEqual(['UNIDENTIFIED', 'IDENTIFIED'])
+    expect(again[0].checks).toHaveLength(2)
+  })
+})
+
+describe('Spring com CHECK', () => {
+  it('valores viram enum com @Enumerated; regra vira comentário', () => {
+    const c = normContent({ schema: { tables: [{ id: 's', name: 'suspects', cols: [
+      { id: 's1', name: 'id', type: 'BIGSERIAL', pk: true, ai: true },
+      { id: 's2', name: 'identification_status', type: 'VARCHAR(20)', nn: true, values: ['UNIDENTIFIED', 'IDENTIFIED'] },
+      { id: 's3', name: 'mood', type: 'VARCHAR(20)', values: ['muito bom', 'ruim'] },
+    ], checks: [{ id: 'k', name: 'ck_x', expr: 'id > 0' }] }] } })
+    const files = genSpring(c.schema, { pkg: 'com.x' })
+    const by = (n) => files.find((f) => f.path.endsWith('/' + n))?.text
+    expect(by('SuspectIdentificationStatus.java')).toContain('public enum SuspectIdentificationStatus {\n    UNIDENTIFIED,\n    IDENTIFIED\n}')
+    expect(by('Suspect.java')).toContain('@Enumerated(EnumType.STRING)\n    @Column(name = "identification_status", nullable = false, length = 20)\n    private SuspectIdentificationStatus identificationStatus;')
+    expect(by('Suspect.java')).toContain('// Valores permitidos (CHECK ck_suspects_mood): muito bom, ruim')
+    expect(by('Suspect.java')).toContain('// Regra garantida pelo banco (migração): CHECK ck_x: id > 0')
+  })
+})

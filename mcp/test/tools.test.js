@@ -45,7 +45,7 @@ test('lista as ferramentas com instruções', async () => {
   const { client } = await connect(fakeApi())
   const { tools } = await client.listTools()
   const names = tools.map((t) => t.name)
-  for (const n of ['listar_projetos', 'abrir_projeto', 'criar_projeto', 'editar_contexto', 'salvar_tabela', 'criar_relacao', 'salvar_endpoint', 'salvar_fluxo', 'ver_pendencias', 'exportar', 'salvar_versao']) assert.ok(names.includes(n), n)
+  for (const n of ['listar_projetos', 'abrir_projeto', 'criar_projeto', 'editar_contexto', 'salvar_tabela', 'criar_relacao', 'salvar_regra', 'remover_regra', 'salvar_endpoint', 'salvar_fluxo', 'ver_pendencias', 'exportar', 'salvar_versao']) assert.ok(names.includes(n), n)
   assert.ok(!names.some((n) => /excluir_projeto|apagar_projeto/.test(n)), 'não existe ferramenta de excluir projeto')
   assert.match(client.getInstructions(), /por NOME/)
 })

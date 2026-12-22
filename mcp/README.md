@@ -36,6 +36,7 @@ Variáveis: `RFC_STUDIO_URL` (padrão `http://localhost:8080`) e `RFC_STUDIO_TOK
 | `salvar_tabela`, `remover_tabela`, `organizar_tabelas` | Tabelas e colunas, por nome |
 | `criar_relacao`, `remover_relacao` | FKs 1:N, 1:1 e N:N, inclusive para chaves compostas |
 | `salvar_chave`, `remover_chave` | UNIQUE e índices de uma ou mais colunas |
+| `salvar_regra`, `remover_regra` | Regras CHECK da tabela (valores permitidos de uma coluna vão em `allowedValues`, no `salvar_tabela`) |
 | `salvar_erro`, `remover_erro` | Catálogo de erros (o código sai sozinho com o prefixo do projeto) |
 | `salvar_endpoint`, `remover_endpoint` | Rotas, tabelas que leem e gravam, saídas com os erros do catálogo |
 | `salvar_fluxo`, `remover_fluxo` | Diagramas de sequência |

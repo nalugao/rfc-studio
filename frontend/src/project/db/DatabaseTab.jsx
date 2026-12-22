@@ -172,6 +172,9 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
                 <label className="chk"><input type="checkbox" checked={schema.fkIdx} onChange={(e) => edit((c) => (c.schema.fkIdx = e.target.checked))} />Índices nas FKs</label>
                 <button className="btn pri sm" onClick={async () => toast((await copyText(sql)) ? 'SQL copiado' : 'Não consegui copiar')}>Copiar SQL</button>
               </div>
+              {schema.dialect === 'my' && schema.tables.some((t) => t.checks?.length || t.cols.some((c) => c.values?.length)) && (
+                <p className="small warnline">O MySQL só aplica CHECK a partir da versão 8.0.16; antes disso ele aceita e ignora.</p>
+              )}
               <p className="stats">{schema.tables.length} tabela{schema.tables.length === 1 ? '' : 's'} · {nCols} coluna{nCols === 1 ? '' : 's'} · {nRels} relacionamento{nRels === 1 ? '' : 's'}</p>
               <pre><SqlHighlight sql={sql} /></pre>
             </>

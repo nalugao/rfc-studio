@@ -1,4 +1,4 @@
-import { findCol, keyName, needsQuote, pkCols, relations, singular } from '../schema.js'
+import { checkName, findCol, keyName, needsQuote, pkCols, relations, singular, valuesCheckName } from '../schema.js'
 
 /*
  * Entidades JPA + repositories (Spring Boot 3, jakarta.persistence) a partir do schema.
@@ -76,6 +76,7 @@ export function genSpring(schema, opts = {}) {
     const composite = pks.length > 1
     const idType = composite ? cls + 'Id' : pks.length ? javaType(pks[0].type) : 'Long'
     const imports = new Set(['jakarta.persistence.*'])
+    const enums = []
     const members = [] // { anno: [], type, name }
     const use = (type) => { if (IMPORT[type]) imports.add(IMPORT[type]) }
     const own = rels.filter((r) => r.t === t)
@@ -98,16 +99,29 @@ export function genSpring(schema, opts = {}) {
 
     for (const c of t.cols) {
       if (c.pk || ownedByRel.has(c.id)) continue
-      const type = javaType(c.type)
-      use(type)
+      let type = javaType(c.type)
       const anno = []
+      let comment = c.note ? '// ' + c.note.replace(/\n/g, ' ') : undefined
+      if (c.values?.length) {
+        // valores permitidos: enum Java quando todos os valores servem de nome de constante; senão, String com o aviso
+        if (type === 'String' && c.values.every((v) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) && !JAVA_KW.has(v))) {
+          let en = cls + pascal(c.name)
+          for (let i = 2; [...names.values()].includes(en) || enums.some((e) => e.name === en); i++) en = cls + pascal(c.name) + i
+          enums.push({ name: en, values: c.values, check: valuesCheckName(t, c) })
+          type = en
+          anno.push('@Enumerated(EnumType.STRING)')
+        } else {
+          comment = `// Valores permitidos (CHECK ${valuesCheckName(t, c)}): ${c.values.join(', ')}`
+        }
+      }
+      use(type)
       if (/^JSONB?$/i.test(c.type)) {
         imports.add('org.hibernate.annotations.JdbcTypeCode')
         imports.add('org.hibernate.type.SqlTypes')
         anno.push('@JdbcTypeCode(SqlTypes.JSON)')
       }
       anno.push(columnAnno(c, { imports }))
-      members.push({ anno, type, name: uniq(field(c.name)), comment: c.note ? '// ' + c.note.replace(/\n/g, ' ') : undefined })
+      members.push({ anno, type, name: uniq(field(c.name)), comment })
     }
 
     for (const r of own) {
@@ -135,8 +149,15 @@ export function genSpring(schema, opts = {}) {
     const accessors = lombok ? '' : '\n' + members.map((m) => accessorsFor(m.type, m.name)).join('\n')
     files.push({
       path: `${dir}/domain/${cls}.java`,
-      text: `package ${pkg}.domain;\n\n${[...imports].sort().map((i) => `import ${i};`).join('\n')}\n\n@Entity\n@Table(${tableArgs.length > 1 ? '\n    ' + tableArgs.join(',\n    ') + '\n' : tableArgs[0]})\n${lombok ? '@Getter\n@Setter\n@NoArgsConstructor\n' : ''}public class ${cls} {\n\n${body}\n${accessors}}\n`,
+      text: `package ${pkg}.domain;\n\n${[...imports].sort().map((i) => `import ${i};`).join('\n')}\n\n${(t.checks || []).map((k) => `// Regra garantida pelo banco (migração): CHECK ${checkName(t, k)}: ${k.expr.replace(/\n/g, ' ')}\n`).join('')}@Entity\n@Table(${tableArgs.length > 1 ? '\n    ' + tableArgs.join(',\n    ') + '\n' : tableArgs[0]})\n${lombok ? '@Getter\n@Setter\n@NoArgsConstructor\n' : ''}public class ${cls} {\n\n${body}\n${accessors}}\n`,
     })
+
+    for (const e of enums) {
+      files.push({
+        path: `${dir}/domain/${e.name}.java`,
+        text: `package ${pkg}.domain;\n\n/** Valores permitidos (no banco: CHECK ${e.check}). */\npublic enum ${e.name} {\n${e.values.map((v) => '    ' + v).join(',\n')}\n}\n`,
+      })
+    }
 
     if (composite) {
       const idImports = new Set(['jakarta.persistence.Column', 'jakarta.persistence.Embeddable', 'java.io.Serializable', 'java.util.Objects'])

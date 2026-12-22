@@ -176,6 +176,12 @@ export function DocsPage() {
               <li><b>FK para uma PK composta</b>: ao relacionar com uma tabela assim, a janela mostra <i>Colunas da chave</i>, um par pai → filha para cada parte. Os nomes vêm sugeridos; digite o nome de uma coluna que já existe para reaproveitá-la. No canvas, a FK composta é uma linha só, com o rótulo <b>1:N·2</b>.</li>
               <li><b>FK incompleta</b>: se uma FK apontar só para parte de uma chave composta, aparece um aviso em cima do canvas com o botão <b>Corrigir</b>, que cria as colunas que faltam.</li>
             </ul>
+            <h3>Regras dos dados (CHECK)</h3>
+            <ul>
+              <li><b>Valores permitidos</b>: no painel da tabela, cada coluna tem o campo <i>Valores permitidos</i>. Escreva separado por vírgula (ex.: <code>UNIDENTIFIED, IDENTIFIED</code>) e o SQL ganha <code>CHECK (coluna IN (...))</code>. No código Spring, a coluna vira um <code>enum</code> Java. Se o DEFAULT não estiver na lista, aparece uma pendência.</li>
+              <li><b>Regras entre colunas</b>: em <b>Regras (CHECK)</b>, no painel, use <b>+ Regra CHECK</b> e escreva a condição em SQL, por exemplo <code>name IS NOT NULL OR description IS NOT NULL</code> (precisa ter pelo menos um dos dois).</li>
+              <li>As duas aparecem no Documento, em <i>Regras dos dados</i>, e a importação de SQL lê os <code>CHECK</code> (inclusive no formato do <code>pg_dump</code>). No MySQL, CHECK só é aplicado a partir da versão 8.0.16.</li>
+            </ul>
             <h3>UNIQUE e índices de várias colunas</h3>
             <p>No painel da tabela, em <b>Chaves e índices</b>, use <b>+ UNIQUE ou índice</b>: escolha o tipo, adicione as colunas na ordem certa (as setas mudam a ordem; índices aceitam <b>DESC</b>) e, se quiser, dê um nome. Um UNIQUE de várias colunas aparece no card como grupo com a etiqueta <b>UQ 2</b>. O botão UQ da linha continua valendo para “esta coluna sozinha é única”.</p>
           </section>
