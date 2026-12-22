@@ -149,6 +149,8 @@ export function DocsPage() {
               <li><b>Duplicar</b>: selecione a tabela e use o botão <b>Duplicar</b>, ao lado de Organizar (ou <K>Ctrl</K>+<K>D</K>), cria <code>nome_copia</code> ao lado, com as colunas, chaves e largura. As FKs que apontam para outras tabelas vêm junto; renomeie o que precisar.</li>
               <li>No painel <b>Tabela</b> ficam todas as opções: DEFAULT, AUTO INCREMENT, nota da coluna, duplicar e excluir a tabela. O painel também mostra as rotas que usam a tabela (<i>Usada por</i>).</li>
             </ul>
+            <h3>Espaço na tela</h3>
+            <p>Arraste a borda esquerda do painel da direita (Tabela, SQL, Código, Importar) para deixá-lo mais largo ou mais estreito; duplo clique volta ao padrão. O botão no canto superior esquerdo, ao lado do nome RFC Studio, recolhe a lateral das pastas para sobrar mais espaço para o canvas. As duas escolhas ficam salvas neste navegador.</p>
             <h3>Zoom e organização</h3>
             <p>Use <b>−</b>, <b>+</b> e <b>Ajustar</b> (mostra todas as tabelas), ou <K>Ctrl</K> + roda do mouse. <b>Organizar</b> distribui as tabelas numa grade; se não gostar, <K>Ctrl</K>+<K>Z</K> desfaz.</p>
             <h3>SQL, Mermaid e importação</h3>

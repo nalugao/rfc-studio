@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DIALECTS, TYPES, autoLayout, genMermaid, genSQL, applyRelation, clearRefs, dropRelation, duplicateTable, findTable, fixRelation, newColumn, parseSQL, relationIssue, relations } from '../../lib/schema.js'
 import { nid } from '../../lib/ids.js'
 import { copyText } from '../../components/fields.jsx'
@@ -21,7 +21,42 @@ function SqlHighlight({ sql }) {
   ))
 }
 
+const ASIDE_KEY = 'rfcstudio:db-aside-w'
+const ASIDE_DEFAULT = 400
+const ASIDE_MIN = 300
+const ASIDE_MAX = 900
+
 export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }) {
+  /* largura do painel da direita: arrastável, salva neste navegador */
+  const gridRef = useRef(null)
+  const [asideW, setAsideWState] = useState(() => {
+    const v = Number(localStorage.getItem(ASIDE_KEY))
+    return v >= ASIDE_MIN && v <= ASIDE_MAX ? v : ASIDE_DEFAULT
+  })
+  const setAsideW = (w) => {
+    const v = Math.round(Math.min(ASIDE_MAX, Math.max(ASIDE_MIN, w)))
+    setAsideWState(v)
+    try { localStorage.setItem(ASIDE_KEY, String(v)) } catch { /* sem storage: só nesta visita */ }
+  }
+  const asideDrag = useRef(false)
+  const startAside = (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    asideDrag.current = true
+    document.body.classList.add('resizing')
+  }
+  const moveAside = (e) => {
+    if (!asideDrag.current || !gridRef.current) return
+    const r = gridRef.current.getBoundingClientRect()
+    // deixa pelo menos 320px para o canvas
+    setAsideW(Math.min(r.right - e.clientX, r.width - 320))
+  }
+  const endAside = () => {
+    asideDrag.current = false
+    document.body.classList.remove('resizing')
+  }
+
   const schema = content.schema
   const [sel, setSel] = useState(null)
   const [aside, setAside] = useState('tbl')
@@ -137,7 +172,7 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
   }
 
   return (
-    <div className="dbgrid">
+    <div className="dbgrid" ref={gridRef} style={{ '--aside-w': asideW + 'px' }}>
       <datalist id="sql-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
       <Canvas
         schema={schema}
@@ -154,6 +189,30 @@ export function DatabaseTab({ project, content, edit, toast, undoAction, goTab }
         onDuplicate={duplicate}
       />
       <aside className="sp">
+        <div
+          className="asplit"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Largura do painel lateral"
+          aria-valuenow={asideW}
+          aria-valuemin={ASIDE_MIN}
+          aria-valuemax={ASIDE_MAX}
+          tabIndex={0}
+          title="Arraste para mudar a largura · duplo clique volta ao padrão"
+          onPointerDown={startAside}
+          onPointerMove={moveAside}
+          onPointerUp={endAside}
+          onPointerCancel={endAside}
+          onMouseDown={(e) => e.preventDefault()}
+          onDoubleClick={() => { window.getSelection()?.removeAllRanges(); setAsideW(ASIDE_DEFAULT) }}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 60 : 20
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setAsideW(asideW + step) }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); setAsideW(asideW - step) }
+            else if (e.key === 'Home') { e.preventDefault(); setAsideW(ASIDE_MAX) }
+            else if (e.key === 'End') { e.preventDefault(); setAsideW(ASIDE_MIN) }
+          }}
+        />
         <div className="stabs" role="tablist">
           {[['tbl', 'Tabela'], ['sql', 'SQL'], ['code', 'Código'], ['io', 'Importar']].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={aside === k} onClick={() => setAside(k)}>{l}</button>

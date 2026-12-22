@@ -70,7 +70,7 @@ export function Sidebar({ onNavigate }) {
   }
 
   return (
-    <nav className="side" aria-label="Pastas e projetos">
+    <nav className="side" id="sidebar" aria-label="Pastas e projetos">
       <div className="side-head">
         <b>Pastas</b>
         <button type="button" className="sbtn" onClick={newFolder}>+ Pasta</button>

@@ -48,12 +48,21 @@ function RequireAuth() {
   )
 }
 
+const SIDE_KEY = 'rfcstudio:side-collapsed'
+
 function AppLayout() {
   const [sideOpen, setSideOpen] = useState(false)
+  // no computador, a lateral das pastas pode ser recolhida (fica salvo neste navegador)
+  const [collapsed, setCollapsedState] = useState(() => { try { return localStorage.getItem(SIDE_KEY) === '1' } catch { return false } })
+  const setCollapsed = (v) => { setCollapsedState(v); try { localStorage.setItem(SIDE_KEY, v ? '1' : '0') } catch { /* só nesta visita */ } }
   return (
-    <div className={'shell' + (sideOpen ? ' side-open' : '')}>
+    <div className={'shell' + (sideOpen ? ' side-open' : '') + (collapsed ? ' side-collapsed' : '')}>
       <header className="top">
         <button type="button" className="sbtn only-m" onClick={() => setSideOpen((v) => !v)} aria-expanded={sideOpen} aria-label="Projetos">☰<span className="hide-s"> Projetos</span></button>
+        <button type="button" className="sidetoggle only-d" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed} aria-controls="sidebar" title={collapsed ? 'Mostrar pastas e projetos' : 'Recolher pastas e projetos'}>
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7.5 3.5v13" stroke="currentColor" strokeWidth="1.5" />{collapsed ? <path d="M11 8l2 2-2 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> : <path d="M13 8l-2 2 2 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />}</svg>
+          <span className="sr">{collapsed ? 'Mostrar pastas' : 'Recolher pastas'}</span>
+        </button>
         <a href="/" className="brand">RFC <b>Studio</b></a>
         <span id="save-slot" className="st" />
         <Link to="/docs" className="help" title="Documentação">Ajuda</Link>
